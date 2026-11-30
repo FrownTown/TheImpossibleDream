@@ -187,6 +187,9 @@ GLOBAL_VAR_CONST(observer_move_delay_multiplier, 0.5)
 
 		if(draw_icon)
 			if(ishuman(body))
+				// [SURREALIS-ADD] - PLASMA_OPTS
+				body.flush_visuals()
+				// [/SURREALIS-ADD]
 				var/mutable_appearance/MA = new()
 				MA.appearance = body
 				MA.transform = null //so we are standing

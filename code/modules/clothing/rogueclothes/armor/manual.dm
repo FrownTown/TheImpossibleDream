@@ -45,7 +45,10 @@
 	if(obj_integrity >= max_integrity)
 		to_chat(loc, span_notice(repairmsg_end))
 	to_chat(loc, span_notice(repairmsg_continue))
-	obj_integrity = min(obj_integrity + repair_amount, max_integrity)
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// obj_integrity = min(obj_integrity + repair_amount, max_integrity) // SURREALIS-EDIT - ORIGINAL
+	adjust_integrity(repair_amount)
+	// [/SURREALIS-EDIT]
 	if(obj_broken)
 		obj_fix(full_repair = FALSE)
 
@@ -230,6 +233,9 @@
 	for(var/repair_thing in repair_items)
 		var/obj/item/thing = new repair_thing
 		. += span_info("Repairable via [thing.name].")
+		// [SURREALIS-ADD] - PLASMA_OPTS
+		qdel(thing)
+		// [/SURREALIS-ADD]
 
 /obj/item/clothing/suit/roguetown/armor/manual/tool/attackby(obj/item/I, mob/user, params)
 	if(user != loc)

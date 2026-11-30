@@ -117,7 +117,10 @@
 			user.visible_message("<span class='warning'>[user] kicks [src]!</span>", \
 				"<span class='warning'>I kick [src]!</span>")
 			return
-		if(prob(L.STASTR * 8))
+		// [SURREALIS-EDIT] - VRCOMBAT
+		// if(prob(L.STASTR * 8)) // SURREALIS-EDIT - ORIGINAL
+		if(get_stat_roll(L.STASTR) >= 5)
+		// [/SURREALIS-EDIT]
 			playsound(src, 'sound/combat/hits/onwood/woodimpact (1).ogg', 100)
 			user.visible_message("<span class='warning'>[user] kicks over [src]!</span>", \
 				"<span class='warning'>I kick over [src]!</span>")
@@ -556,6 +559,9 @@
 //////////////////////////////////
 
 /obj/machinery/light/rogue/hearth/update_icon()
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	cut_overlays()
 	icon_state = "[base_state][on]"
 	if(attachment)
@@ -564,6 +570,21 @@
 			I.pixel_x = 0
 			I.pixel_y = 0
 			add_overlay(new /mutable_appearance(I))
+	*/
+	icon_state = "[base_state][on]"
+	var/obj/item/shown_item
+	if(attachment)
+		if(istype(attachment, /obj/item/cooking/pan) || istype(attachment, /obj/item/reagent_containers/glass/bucket/pot))
+			shown_item = attachment
+			shown_item.pixel_x = 0
+			shown_item.pixel_y = 0
+	if(attachment_overlay_current(shown_item))
+		return
+	cut_overlays()
+	if(shown_item)
+		add_overlay(new /mutable_appearance(shown_item))
+	remember_attachment_overlay(shown_item)
+	// [/SURREALIS-EDIT]
 
 /obj/machinery/light/rogue/hearth/MouseDrop(mob/over, src_location, over_location, src_control, over_control, params)
 	. = ..()
@@ -922,16 +943,32 @@
 
 /obj/machinery/light/rogue/campfire/update_icon()
 	. = ..()
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	cut_overlays()
 	if(attachment)
 		var/obj/item/I = attachment
 		I.pixel_x = 0
 		I.pixel_y = 0
+	*/
+	var/obj/item/I = attachment
+	if(I)
+		I.pixel_x = 0
+		I.pixel_y = 0
+	if(attachment_overlay_current(I))
+		return
+	cut_overlays()
+	if(I)
+	// [/SURREALIS-EDIT]
 		var/mutable_appearance/MA = new /mutable_appearance(I)
 		MA.transform *= 0.85
 		MA.pixel_y = -6
 		MA.layer = layer + 0.1
 		add_overlay(MA)
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	remember_attachment_overlay(I)
+	// [/SURREALIS-ADD]
 
 /obj/machinery/light/rogue/campfire/onkick(mob/user)
 	if(isliving(user) && on)

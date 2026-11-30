@@ -962,7 +962,10 @@
 		stamcost_final = stamcost / 2
 	else
 		stamcost_final = stamcost
-	climber.stamina_add(stamcost_final) // every tick interval this much stamina is deducted
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// climber.stamina_add(stamcost_final) // every tick interval this much stamina is deducted // SURREALIS-EDIT - ORIGINAL
+	climber.stamina_add(stamcost_final, skill_used = /datum/skill/misc/climbing) // every tick interval this much stamina is deducted
+	// [/SURREALIS-EDIT]
 	if(climber.stamina >= climber.max_stamina) // if we run out of green bar stamina, we fall
 		to_chat(climber, span_dead("I can't hold onto the ledge for any longer!"))
 		climber.remove_status_effect(/datum/status_effect/debuff/climbing_lfwb)
@@ -996,6 +999,8 @@
 	desc = span_warning("Their beauty is otherworldly..")
 	icon_state = "acid"
 
+// [SURREALIS-REMOVE] - VRCOMBAT
+/*
 /datum/status_effect/debuff/liver_failure
 	id = "liver_failure"
 	alert_type = null
@@ -1017,6 +1022,8 @@
 	SIGNAL_HANDLER
 
 	INVOKE_ASYNC(carbon, TYPE_PROC_REF(/mob/living/carbon, liver_failure))
+*/
+// [/SURREALIS-REMOVE]
 
 /datum/status_effect/debuff/disgracedguardsman
 	id = "disgracedguardsman"
@@ -1069,6 +1076,9 @@
 	icon_state = "acid"
 
 /datum/status_effect/debuff/joybringer_druqks
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "joybringer_druqks"
 	effectedstats = list(STATKEY_LCK = -2)
 	duration = 15 SECONDS
@@ -1131,6 +1141,9 @@
 
 
 /datum/status_effect/debuff/necrandeathdoorwilloss
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "Necran Deathly Calm"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/necranwilloss
 	effectedstats = list(STATKEY_WIL = -4)
@@ -1177,6 +1190,9 @@
 	color ="#af9f9f"
 
 /datum/status_effect/debuff/deathdoorwilloss
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "Deathly Calm"
 	alert_type = /atom/movable/screen/alert/status_effect/debuff/deathdoorwilloss
 	effectedstats = list(STATKEY_WIL = -8)
@@ -1321,6 +1337,9 @@
 	icon_state = "weapon_bind_debuff"
 
 /datum/status_effect/debuff/knockout
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "knockout"
 	effectedstats = null
 	alert_type = null

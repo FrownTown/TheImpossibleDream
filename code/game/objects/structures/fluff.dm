@@ -17,7 +17,17 @@
 	icon = 'icons/roguetown/misc/structure.dmi'
 	icon_state = "pillow"
 	density = FALSE
-
+/obj/structure/fluff/railing/raisedtrim
+	name = "raised molding"
+	desc = "It was once said that the gods used these to separate high and low; now they only give the illusion of depth, since Psydonia has the real thing."
+	icon = 'icons/turf/roguefloor.dmi'
+	icon_state = "borderfall"
+	layer = TURF_DECAL_LAYER
+	dir = NORTH
+	blocks_neighborlays = TRUE
+/obj/structure/fluff/railing/raisedtrim/getwlayer()
+	layer = TURF_DECAL_LAYER
+	return
 /obj/structure/fluff/pillow/red
 	color = CLOTHING_RED
 
@@ -291,7 +301,7 @@
 	icon_state = "woodrailing"
 	blade_dulling = DULLING_BASHCHOP
 	layer = ABOVE_MOB_LAYER
-
+	flags_1 = CHECK_RICOCHET_1
 /obj/structure/fluff/railing/wood/north
 	dir = 1
 
@@ -311,6 +321,7 @@
 	desc = ""
 	icon_state = "border"
 	pass_crawl = FALSE
+	blocks_neighborlays = TRUE
 
 /obj/structure/fluff/railing/fence
 	name = "palisade"
@@ -939,7 +950,11 @@
 	if(HAS_TRAIT(with, TRAIT_NODROP)) // lol. lmao.
 		to_chat(user, span_warning("I can't get [with] onto the table for processing!"))
 		return
-	for(var/obj/item/alch/catalyst/path as anything in typesof(/obj/item/alch/catalyst))
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// for(var/obj/item/alch/catalyst/path as anything in typesof(/obj/item/alch/catalyst)) // SURREALIS-EDIT - ORIGINAL
+	var/static/list/catalyst_types = typesof(/obj/item/alch/catalyst)
+	for(var/obj/item/alch/catalyst/path as anything in catalyst_types)
+	// [/SURREALIS-EDIT]
 		if(path::seed_item && ispath(with.type, path::seed_item))
 			current_recipe=path
 			seed_item = with
@@ -1308,7 +1323,10 @@
 			var/needed_amount = R.input_items[A]
 			for(var/B in contents)
 				if(ispath(B, A))
-					if(!R.subtype_reqs && (B in subtypesof(A)))
+					// [SURREALIS-EDIT] - PLASMA_OPTS
+					// if(!R.subtype_reqs && (B in subtypesof(A))) // SURREALIS-EDIT - ORIGINAL
+					if(!R.subtype_reqs && B != A)
+					// [/SURREALIS-EDIT]
 						continue
 					if(contents[B] >= R.input_items[A])
 						continue main_loop
@@ -1535,7 +1553,10 @@
 		if(attacking_weapon?.max_blade_int)
 			attacking_weapon.remove_bintegrity(5)
 		living_mob.changeNext_move(CLICK_CD_MELEE)
-		living_mob.stamina_add(rand(4, 6))
+		// [SURREALIS-EDIT] - VRCOMBAT
+		// living_mob.stamina_add(rand(4, 6)) // SURREALIS-EDIT - ORIGINAL
+		living_mob.stamina_add(rand(4, 6), skill_used = associated_skill)
+		// [/SURREALIS-EDIT]
 
 		var/probby = (living_mob.STALUC / 10) * 100
 		probby = min(probby, 99)

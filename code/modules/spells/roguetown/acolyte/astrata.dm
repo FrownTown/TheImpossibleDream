@@ -165,6 +165,9 @@
 	point_cost = 0
 
 	spell_impact_intensity = SPELL_IMPACT_MEDIUM
+	// [SURREALIS-ADD] - VRCOMBAT
+	damage_variance = SPELL_VARIANCE_MID
+	// [/SURREALIS-ADD]
 
 	spell_flags = SPELL_PSYDON
 	required_items = list(/obj/item/clothing/neck/roguetown/psicross/astrata, /obj/item/clothing/neck/roguetown/psicross/silver/astrata, /obj/item/clothing/neck/roguetown/psicross/undivided, /obj/item/clothing/neck/roguetown/psicross/silver/undivided)
@@ -322,6 +325,9 @@
 	icon_state = "astrata_pyre"
 
 /datum/status_effect/buff/pyre
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "astratan_pyre"
 	alert_type = /atom/movable/screen/alert/status_effect/buff/healing/pyre
 	examine_text = "SUBJECTPRONOUN is basking in Her light."

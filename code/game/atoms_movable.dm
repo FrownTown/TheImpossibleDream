@@ -60,7 +60,8 @@
 	/// acts as a key to the list of spatial grid contents types we exist in via SSspatial_grid.spatial_grid_categories.
 	/// We do it like this to prevent people trying to mutate them and to save memory on holding the lists ourselves
 	var/spatial_grid_key
-
+	//Do we block neighborlays in our direction?
+	var/blocks_neighborlays = FALSE
 /atom/movable/proc/can_zFall(turf/source, levels = 1, turf/target, direction)
 	if(!direction)
 		direction = DOWN
@@ -593,7 +594,11 @@
 					continue
 				AM.Crossed(src, oldloc)
 
+		// [SURREALIS-REMOVE] - PLASMA_OPTS
+		/*
 		Moved(oldloc, NONE, TRUE)
+		*/
+		// [/SURREALIS-REMOVE]
 		. = TRUE
 
 	//If no destination, move the atom into nullspace (don't do this unless you know what you're doing)
@@ -604,7 +609,11 @@
 			oldloc.Exited(src, null)
 			if(old_area)
 				old_area.Exited(src, null)
+			// [SURREALIS-REMOVE] - PLASMA_OPTS
+			/*
 			Moved(oldloc, NONE, TRUE)
+			*/
+			// [/SURREALIS-REMOVE]
 		loc = null
 	RESOLVE_ACTIVE_MOVEMENT
 

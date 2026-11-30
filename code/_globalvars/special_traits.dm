@@ -31,9 +31,19 @@ GLOBAL_LIST_INIT(special_traits, build_special_traits())
 	// Apply the stuff if we have a job that has no adv classes
 	apply_character_post_equipment(character, player)
 
+// [SURREALIS-ADD] - PLASMA_OPTS
+/mob/living/carbon/human/var/pending_post_equipment = FALSE
+
+// [/SURREALIS-ADD]
 /proc/apply_character_post_equipment(mob/living/carbon/human/character, client/player)
 	if(!player)
 		player = character.client
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	if(!player)
+		character.pending_post_equipment = TRUE
+		return
+	character.pending_post_equipment = FALSE
+	// [/SURREALIS-ADD]
 	apply_charflaw_equipment(character, player)
 	apply_prefs_virtue(character, player)
 	apply_prefs_race_bonus(character, player)
@@ -76,10 +86,14 @@ GLOBAL_LIST_INIT(special_traits, build_special_traits())
 		REMOVE_TRAIT(H, TRAIT_CRITICAL_RESISTANCE, null)
 		to_chat(H, span_warning("My limbs are too frail and my body too tough... the contradiction leaves me unable to resist critical wounds."))
 
+	// [SURREALIS-REMOVE] - VRCOMBAT
+	/*
 	var/datum/advclass/advclass = H.get_advclass_datum()
 	if(advclass?.tempo_capable && H.mind.assigned_role != "Court Agent" && H.mind.assigned_role != "Adventurer" && H.mind.assigned_role != "Towner") // (Easier to filter these out than apply the bool to every subclass)
 		if(!H.mind.has_antag_datum(/datum/antagonist/skeleton) && !H.mind.has_antag_datum(/datum/antagonist/lich) && !H.mind.has_antag_datum(/datum/antagonist/vampire) && !H.mind.has_antag_datum(/datum/antagonist/vampire/lord))
 			ADD_TRAIT(H, TRAIT_TEMPO, SPECIES_TRAIT)
+	*/
+	// [/SURREALIS-REMOVE]
 	return TRUE
 
 /proc/apply_voicepacks(mob/living/carbon/human/character, client/player)

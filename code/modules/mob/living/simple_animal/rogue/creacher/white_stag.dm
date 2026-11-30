@@ -142,7 +142,10 @@
 	attack_verb = list("gores", "rams", "skewers")
 	animname = "stab"
 	hitsound = 'sound/combat/rend_hit.ogg'
-	penfactor = PEN_BSTEEL
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// penfactor = PEN_BSTEEL // SURREALIS-EDIT - ORIGINAL
+	penfactor = 4
+	// [/SURREALIS-EDIT]
 	candodge = TRUE
 	canparry = TRUE
 	miss_text = "thrusts its antlers wildly!"
@@ -327,6 +330,9 @@
 #define MOVESPEED_ID_WHITE_RUSH "White Rush"
 
 /datum/status_effect/buff/white_rush
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "white_rush"
 	duration = 6 SECONDS
 	alert_type = /atom/movable/screen/alert/status_effect/buff/white_rush

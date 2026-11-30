@@ -8,7 +8,10 @@
 	Returns
 	standard 0 if fail
 */
-/mob/living/proc/apply_damage(damage = 0, damagetype = BRUTE, def_zone = null, blocked = 0, forced = FALSE, spread_damage = FALSE)
+// [SURREALIS-EDIT] - VRCOMBAT
+// /mob/living/proc/apply_damage(damage = 0, damagetype = BRUTE, def_zone = null, blocked = 0, forced = FALSE, spread_damage = FALSE) // SURREALIS-EDIT - ORIGINAL
+/mob/living/proc/apply_damage(damage = 0, damagetype = BRUTE, def_zone = null, blocked = 0, forced = FALSE, spread_damage = FALSE, bclass = null, wounds_handled = FALSE)
+// [/SURREALIS-EDIT]
 	var/signal_result = SEND_SIGNAL(src, COMSIG_MOB_APPLY_DAMGE, damage, damagetype, def_zone)
 	if(signal_result & COMPONENT_DAMAGE_HANDLED)
 		return 0
@@ -151,7 +154,10 @@
 /mob/living/proc/getBruteLoss()
 	return bruteloss
 
-/mob/living/proc/adjustBruteLoss(amount, updating_health = TRUE, forced = FALSE, required_status)
+// [SURREALIS-EDIT] - VRCOMBAT
+// /mob/living/proc/adjustBruteLoss(amount, updating_health = TRUE, forced = FALSE, required_status) // SURREALIS-EDIT - ORIGINAL
+/mob/living/proc/adjustBruteLoss(amount, updating_health = TRUE, forced = FALSE, required_status, bclass = null)
+// [/SURREALIS-EDIT]
 	if(!forced && (status_flags & GODMODE))
 		return FALSE
 
@@ -160,7 +166,10 @@
 	. -= bruteloss
 
 
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && .)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
@@ -180,19 +189,58 @@
 	. = oxyloss
 	oxyloss = CLAMP((oxyloss + (amount * CONFIG_GET(number/damage_multiplier))), 0, maxHealth * 2)
 	. -= oxyloss
+	// [SURREALIS-ADD] - VRCOMBAT
+	if(choke_oxyloss > oxyloss)
+		choke_oxyloss = oxyloss
+	// [/SURREALIS-ADD]
 
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && .)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
 /mob/living/proc/setOxyLoss(amount, updating_health = TRUE, forced = FALSE)
 	if(status_flags & GODMODE)
 		return 0
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	oxyloss = amount
 	if(updating_health)
+	*/
+	var/old_oxyloss = oxyloss
+	oxyloss = amount
+	if(choke_oxyloss > oxyloss)
+		choke_oxyloss = oxyloss
+	if(updating_health && oxyloss != old_oxyloss)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
+// [SURREALIS-ADD] - VRCOMBAT
+/mob/living/proc/adjustChokeOxyLoss(amount, updating_health = TRUE, forced = FALSE)
+	if(amount > 0)
+		amount *= dying_oxy_mult()
+	var/before = oxyloss
+	. = adjustOxyLoss(amount, updating_health, forced)
+	if(amount <= 0)
+		return
+	var/applied = oxyloss - before
+	if(applied > 0)
+		choke_oxyloss = min(choke_oxyloss + applied, oxyloss)
+		choke_oxy_active = TRUE
+
+/mob/living/proc/handle_choke_recovery()
+	if(choke_oxyloss > 0 && !choke_oxy_active)
+		var/heal = min(CHOKE_OXY_RECOVERY_PER_TICK, choke_oxyloss)
+		choke_oxyloss -= heal
+		adjustOxyLoss(-heal)
+	choked_last_tick = choke_oxy_active
+	choke_oxy_active = FALSE
+
+// [/SURREALIS-ADD]
 /mob/living/proc/getToxLoss()
 	return toxloss
 
@@ -204,22 +252,36 @@
 	toxloss = CLAMP((toxloss + (amount * CONFIG_GET(number/damage_multiplier))), 0, maxHealth * 2)
 	. -= toxloss
 
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && .)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
 /mob/living/proc/setToxLoss(amount, updating_health = TRUE, forced = FALSE)
 	if(!forced && (status_flags & GODMODE))
 		return FALSE
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	toxloss = amount
 	if(updating_health)
+	*/
+	var/old_toxloss = toxloss
+	toxloss = amount
+	if(updating_health && toxloss != old_toxloss)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
 /mob/living/proc/getFireLoss()
 	return fireloss
 
-/mob/living/proc/adjustFireLoss(amount, updating_health = TRUE, forced = FALSE)
+// [SURREALIS-EDIT] - VRCOMBAT
+// /mob/living/proc/adjustFireLoss(amount, updating_health = TRUE, forced = FALSE) // SURREALIS-EDIT - ORIGINAL
+/mob/living/proc/adjustFireLoss(amount, updating_health = TRUE, forced = FALSE, bclass = null)
+// [/SURREALIS-EDIT]
 	if(!forced && (status_flags & GODMODE))
 		return FALSE
 
@@ -230,7 +292,10 @@
 	if (!.)
 		return FALSE
 
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
 	if(updating_health)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
@@ -245,16 +310,26 @@
 	cloneloss = CLAMP((cloneloss + (amount * CONFIG_GET(number/damage_multiplier))), 0, maxHealth * 2)
 	. -= cloneloss
 
-
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && .)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
 /mob/living/proc/setCloneLoss(amount, updating_health = TRUE, forced = FALSE)
 	if(!forced && (status_flags & GODMODE))
 		return FALSE
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	cloneloss = amount
 	if(updating_health)
+	*/
+	var/old_cloneloss = cloneloss
+	cloneloss = amount
+	if(updating_health && cloneloss != old_cloneloss)
+	// [/SURREALIS-EDIT]
 		updatehealth()
 	return amount
 
@@ -278,45 +353,81 @@
 
 // heal ONE external organ, organ gets randomly selected from damaged ones.
 /mob/living/proc/heal_bodypart_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status)
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	var/old_damage = getBruteLoss() + getFireLoss() + getStaminaLoss()
+	// [/SURREALIS-ADD]
 	adjustBruteLoss(-brute, FALSE) //zero as argument for no instant health update
 	adjustFireLoss(-burn, FALSE)
 	adjustStaminaLoss(-stamina, FALSE)
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && old_damage != getBruteLoss() + getFireLoss() + getStaminaLoss())
+	// [/SURREALIS-EDIT]
 		updatehealth()
 
 // damage ONE external organ, organ gets randomly selected from damaged ones.
-/mob/living/proc/take_bodypart_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status, check_armor = FALSE)
+// [SURREALIS-EDIT] - VRCOMBAT
+// /mob/living/proc/take_bodypart_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status, check_armor = FALSE) // SURREALIS-EDIT - ORIGINAL
+/mob/living/proc/take_bodypart_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status, check_armor = FALSE, bclass = null)
+// [/SURREALIS-EDIT]
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	var/old_damage = getBruteLoss() + getFireLoss() + getStaminaLoss()
+	// [/SURREALIS-ADD]
 	adjustBruteLoss(brute, FALSE) //zero as argument for no instant health update
 	adjustFireLoss(burn, FALSE)
 	adjustStaminaLoss(stamina, FALSE)
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && old_damage != getBruteLoss() + getFireLoss() + getStaminaLoss())
+	// [/SURREALIS-EDIT]
 		updatehealth()
 
 // heal MANY bodyparts, in random order, scaling from the damage. EXCLUSIVE FOR PSYDONITES.
 /mob/living/proc/heal_psydonite(brute = 0, burn = 0, stamina = 0, required_status, updating_health = TRUE)
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	var/old_damage = getBruteLoss() + getFireLoss() + getStaminaLoss()
+	// [/SURREALIS-ADD]
 	brute += getBruteLoss() * 0.015
 	burn += getFireLoss() * 0.015
 	stamina += getStaminaLoss() * 0.015
 	adjustBruteLoss(-brute, FALSE)
 	adjustFireLoss(-burn, FALSE)
 	adjustStaminaLoss(-stamina, FALSE)
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && old_damage != getBruteLoss() + getFireLoss() + getStaminaLoss())
+	// [/SURREALIS-EDIT]
 		updatehealth()
 
 // heal MANY bodyparts, in random order
 /mob/living/proc/heal_overall_damage(brute = 0, burn = 0, stamina = 0, required_status, updating_health = TRUE)
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	var/old_damage = getBruteLoss() + getFireLoss() + getStaminaLoss()
+	// [/SURREALIS-ADD]
 	adjustBruteLoss(-brute, FALSE) //zero as argument for no instant health update
 	adjustFireLoss(-burn, FALSE)
 	adjustStaminaLoss(-stamina, FALSE)
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && old_damage != getBruteLoss() + getFireLoss() + getStaminaLoss())
+	// [/SURREALIS-EDIT]
 		updatehealth()
 
 // damage MANY bodyparts, in random order
-/mob/living/proc/take_overall_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status = null)
+// [SURREALIS-EDIT] - VRCOMBAT
+// /mob/living/proc/take_overall_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status = null) // SURREALIS-EDIT - ORIGINAL
+/mob/living/proc/take_overall_damage(brute = 0, burn = 0, stamina = 0, updating_health = TRUE, required_status = null, bclass = null)
+// [/SURREALIS-EDIT]
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	var/old_damage = getBruteLoss() + getFireLoss() + getStaminaLoss()
+	// [/SURREALIS-ADD]
 	adjustBruteLoss(brute, FALSE) //zero as argument for no instant health update
 	adjustFireLoss(burn, FALSE)
 	adjustStaminaLoss(stamina, FALSE)
-	if(updating_health)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// if(updating_health) // SURREALIS-EDIT - ORIGINAL
+	if(updating_health && old_damage != getBruteLoss() + getFireLoss() + getStaminaLoss())
+	// [/SURREALIS-EDIT]
 		updatehealth()
 
 //heal up to amount damage, in a given order

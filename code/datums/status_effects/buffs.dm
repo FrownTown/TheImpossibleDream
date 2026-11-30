@@ -1,6 +1,9 @@
 //Largely beneficial effects go here, even if they have drawbacks. An example is provided in Shadow Mend.
 
 /datum/status_effect/shadow_mend
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "shadow_mend"
 	duration = 30
 	alert_type = /atom/movable/screen/alert/status_effect/shadow_mend
@@ -255,6 +258,9 @@
 //Heals 10 brute and oxygen damage every second, and 5 fire
 //Being on fire will suppress this healing
 /datum/status_effect/fleshmend
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "fleshmend"
 	duration = 100
 	alert_type = /atom/movable/screen/alert/status_effect/fleshmend
@@ -275,13 +281,19 @@
 	icon_state = "fleshmend"
 
 /datum/status_effect/exercised
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	tick_interval = 1 SECONDS
+	// [/SURREALIS-ADD]
 	id = "Exercised"
 	duration = 1200
 	alert_type = null
 
 /datum/status_effect/exercised/on_creation(mob/living/new_owner, ...)
 	. = ..()
-	STOP_PROCESSING(SSfastprocess, src)
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// STOP_PROCESSING(SSfastprocess, src) // SURREALIS-EDIT - ORIGINAL
+	STOP_PROCESSING(SSstatuseffects, src)
+	// [/SURREALIS-EDIT]
 	START_PROCESSING(SSprocessing, src) //this lasts 20 minutes, so SSfastprocess isn't needed.
 
 /datum/status_effect/exercised/Destroy()
@@ -339,6 +351,8 @@
 	REMOVE_TRAIT(owner, TRAIT_ANTIMAGIC, MAGIC_TRAIT)
 	owner.visible_message("<span class='warning'>[owner]'s dull aura fades away...</span>")
 
+// [SURREALIS-REMOVE] - VRCOMBAT
+/*
 /atom/movable/screen/alert/status_effect/tempo_one
 	name = "Tempo One"
 	desc = "Three cowardly foes are attacking me. The need to focus has given me some light boons."
@@ -404,7 +418,8 @@
 	owner.remove_filter(TEMPO_MAX_FILTER)
 	REMOVE_TRAIT(owner, TRAIT_GRABIMMUNE,	TRAIT_STATUS_EFFECT)
 #undef TEMPO_MAX_FILTER
-
+*/
+// [/SURREALIS-REMOVE]
 /datum/status_effect/buff/weapon_binded
 	id = "wep_bind_buff"
 	duration = 10 SECONDS

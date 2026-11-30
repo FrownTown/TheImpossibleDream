@@ -56,15 +56,25 @@
 	else if(leprosy == 2)
 		if(client)
 			leprosy = 3
+	// [SURREALIS-REMOVE] - VRCOMBAT
+	/*
 	//heart attack stuff
 	handle_heart()
+	*/
+	// [/SURREALIS-REMOVE]
 	update_energy()
-	update_stamina()
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// update_stamina() // SURREALIS-EDIT - ORIGINAL
+	handle_stamina_regen()
+	// [/SURREALIS-EDIT]
 	for(var/datum/charflaw/cf in charflaws)
 		if(!cf.ephemeral && mind)
 			cf.flaw_on_life(src)
 	if(health <= 0)
-		adjustOxyLoss(0.5)
+		// [SURREALIS-EDIT] - VRCOMBAT
+		// adjustOxyLoss(0.5) // SURREALIS-EDIT - ORIGINAL
+		adjust_dying_oxyloss(0.5)
+		// [/SURREALIS-EDIT]
 	if(!client && !ai_controller && !HAS_TRAIT(src, TRAIT_NOSLEEP))
 		if(mob_timers["slo"])
 			if(world.time > mob_timers["slo"] + 90 SECONDS)
@@ -83,10 +93,13 @@
 
 	handle_gas_mask_sound()
 
+	// [SURREALIS-REMOVE] - VRCOMBAT
+	/*
 	if(world.time > next_tempo_cull)
 		cull_tempo_list()
 		next_tempo_cull = world.time + TEMPO_CULL_DELAY
-
+	*/
+	// [/SURREALIS-REMOVE]
 	if(stat != DEAD)
 		return 1
 
@@ -328,7 +341,10 @@
 		return
 
 	if(we_breath)
-		adjustOxyLoss(8)
+		// [SURREALIS-EDIT] - VRCOMBAT
+		// adjustOxyLoss(8) // SURREALIS-EDIT - ORIGINAL
+		adjust_dying_oxyloss(8)
+		// [/SURREALIS-EDIT]
 		Unconscious(80)
 	// Tissues die without blood circulation
 	adjustBruteLoss(2)

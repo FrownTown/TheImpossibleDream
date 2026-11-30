@@ -52,14 +52,47 @@
 		return id_name
 	if(HAS_TRAIT(src, TRAIT_DECEIVING_MEEKNESS) && !show_descriptors)
 		return "Unknown"
+	// [SURREALIS-EDIT] - PLASMA_OPTS
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	var/list/d_list = get_mob_descriptors()
 	var/trait_desc = "[capitalize(build_coalesce_description_nofluff(d_list, src, list(MOB_DESCRIPTOR_SLOT_TRAIT), "%DESC1%"))]"
 	var/stature_desc = "[capitalize(build_coalesce_description_nofluff(d_list, src, list(MOB_DESCRIPTOR_SLOT_STATURE), "%DESC1%"))]"
 	var/descriptor_name = "[trait_desc] [stature_desc]"
+	*/
+	var/descriptor_name = get_descriptor_name()
+	// [/SURREALIS-EDIT]
 	if(descriptor_name != " ")
 		return descriptor_name
 	return "Unknown"
 
+// [SURREALIS-ADD] - PLASMA_OPTS
+/mob/living/carbon/human/proc/build_descriptor_name()
+	var/list/d_list = get_mob_descriptors()
+	var/trait_desc = "[capitalize(build_coalesce_description_nofluff(d_list, src, list(MOB_DESCRIPTOR_SLOT_TRAIT), "%DESC1%"))]"
+	var/stature_desc = "[capitalize(build_coalesce_description_nofluff(d_list, src, list(MOB_DESCRIPTOR_SLOT_STATURE), "%DESC1%"))]"
+	return "[trait_desc] [stature_desc]"
+
+/mob/living/carbon/human/proc/first_describable_descriptor(list/descriptor_types, descriptor_slot)
+	for(var/descriptor_type in descriptor_types)
+		var/datum/mob_descriptor/descriptor = MOB_DESCRIPTOR(descriptor_type)
+		if(descriptor.slot != descriptor_slot)
+			continue
+		if(!descriptor.can_describe(src) || !descriptor.can_user_see(src, null))
+			continue
+		return descriptor
+
+/mob/living/carbon/human/proc/get_descriptor_name()
+	var/list/base = get_base_descriptors()
+	var/datum/mob_descriptor/trait_descriptor = first_describable_descriptor(base, MOB_DESCRIPTOR_SLOT_TRAIT)
+	var/datum/mob_descriptor/stature_descriptor = first_describable_descriptor(base, MOB_DESCRIPTOR_SLOT_STATURE)
+	var/key = "[trait_descriptor?.type]|[trait_descriptor?.get_description(src)]|[stature_descriptor?.type]|[stature_descriptor?.get_description(src)]|[gender]|[pronouns]"
+	if(key != descriptor_name_key)
+		descriptor_name_key = key
+		descriptor_name_cache = build_descriptor_name()
+	return descriptor_name_cache
+
+// [/SURREALIS-ADD]
 //Returns "Unknown" if facially disfigured and real_name if not. Useful for setting name when Fluacided or when updating a human's name variable
 /mob/living/carbon/human/proc/get_face_name(if_no_face="Unknown")
 	if( wear_mask && (wear_mask.flags_inv&HIDEFACE) )	//Wearing a mask which hides our face, use id-name if possible
@@ -123,15 +156,24 @@
 		return TRUE
 
 /mob/living/carbon/human/get_punch_dmg()
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	var/damage = UNARMED_DAMAGE_DEFAULT
 
 	if(HAS_TRAIT(src, TRAIT_CIVILIZEDBARBARIAN))
 		damage += UNARMED_DAMAGE_CIVILBARB
+	*/
+	var/damage = (STASTR > UNARMED_DAMAGE_DEFAULT || STASTR < 10) ? STASTR : UNARMED_DAMAGE_DEFAULT
+	// [/SURREALIS-EDIT]
 
 	var/used_str = STASTR
 	if(domhand)
 		used_str = get_str_arms(used_hand)
 
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// SURREALIS-EDIT - ORIGINAL
+	/*
 	if(used_str >= 11)
 		var/strmod
 		if(used_str > STRENGTH_SOFTCAP && !HAS_TRAIT(src, TRAIT_STRENGTH_UNCAPPED))
@@ -141,6 +183,14 @@
 			strmod = ((used_str - 10) * STRENGTH_MULT)
 		damage = damage + (damage * strmod)
 	else if(used_str <= 9)
+	*/
+	var/expertise = HAS_TRAIT(src, TRAIT_CIVILIZEDBARBARIAN)
+	var/strmult = expertise ? 2 : 1
+	if(used_str >= 11)
+		var/strmod = (used_str > STRENGTH_SOFTCAP && !HAS_TRAIT(src, TRAIT_STRENGTH_UNCAPPED)) ? (((STRENGTH_SOFTCAP - 10) * STRENGTH_MULT * strmult) + ((used_str - STRENGTH_SOFTCAP) * STRENGTH_CAPPEDMULT * strmult)) : ((used_str - 10) * STRENGTH_MULT * strmult)
+		damage = max(damage + (damage * strmod), 1)
+	if(used_str <= 9 && !expertise)
+	// [/SURREALIS-EDIT]
 		damage = max(damage - (damage * ((10 - used_str) * 0.1)), 1)
 
 	var/obj/G = get_item_by_slot(SLOT_GLOVES)
@@ -153,6 +203,14 @@
 			return 50
 
 	damage += dna.species.punch_damage
+	// [SURREALIS-ADD] - VRCOMBAT
+	var/variance_center = (STALUC - 10) * 0.0125 + get_skill_level(/datum/skill/combat/unarmed) * 0.025
+	if(istype(rmb_intent, /datum/rmb_intent/strong))
+		variance_center = 1
+	if(istype(rmb_intent, /datum/rmb_intent/weak))
+		variance_center = -1
+	damage = max(round(damage * (1 + get_damage_variance(/datum/skill/combat/unarmed, variance_center, src) / 100), 1), 1)
+	// [/SURREALIS-ADD]
 	return damage
 
 /mob/living/carbon/human/is_floor_hazard_immune()

@@ -154,11 +154,17 @@
 	. = ..()
 	crumble()
 
-/obj/item/bone/profane_splinter/Moved()
+// [SURREALIS-EDIT] - PLASMA_OPTS
+// /obj/item/bone/profane_splinter/Moved() // SURREALIS-EDIT - ORIGINAL
+/obj/item/bone/profane_splinter/Moved(atom/OldLoc, Dir, Forced = FALSE)
+// [/SURREALIS-EDIT]
 	. = ..()
 	if(QDELETED(src))
 		return
 	if(!is_embedded)
+		// [SURREALIS-EDIT] - PLASMA_OPTS
+		// SURREALIS-EDIT - ORIGINAL
+		/*
 		crumble()
 
 /obj/item/bone/profane_splinter/proc/crumble()
@@ -166,6 +172,21 @@
 		return
 	visible_message(span_purple("[src] crumbles into dust..."), span_purple("[src] crumbles into dust..."))
 	new /obj/item/natural/ash(get_turf(src))
+		*/
+		crumble(get_turf(OldLoc))
+
+/obj/item/bone/profane_splinter/proc/crumble(turf/fallback_turf)
+	if(QDELETED(src))
+		return
+	var/turf/ash_turf = get_turf(src)
+	if(ash_turf)
+		visible_message(span_purple("[src] crumbles into dust..."), span_purple("[src] crumbles into dust..."))
+	else
+		ash_turf = fallback_turf
+		ash_turf?.visible_message(span_purple("[src] crumbles into dust..."))
+	if(ash_turf)
+		new /obj/item/natural/ash(ash_turf)
+		// [/SURREALIS-EDIT]
 	qdel(src)
 
 /obj/projectile/magic/profane
@@ -176,7 +197,10 @@
 	damage_type = BRUTE
 	nodamage = FALSE
 	expose_caster_on_deflect = TRUE
-	armor_penetration = PEN_BSTEEL
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// armor_penetration = PEN_BSTEEL // SURREALIS-EDIT - ORIGINAL
+	armor_penetration = AP_BSTEEL
+	// [/SURREALIS-EDIT]
 	range = SPELL_RANGE_PROJECTILE
 	speed = 1.5
 	var/embed_chance = 100

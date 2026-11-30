@@ -131,9 +131,15 @@
 		if(4)
 			affecting = get_bodypart(BODY_ZONE_HEAD)
 			chat_message = span_danger("I fall on my head!")
-	if(affecting && apply_damage(dam, BRUTE, affecting, run_armor_check(affecting, "blunt", damage = dam)))
+	// [SURREALIS-EDIT] - VRCOMBAT
+	// if(affecting && apply_damage(dam, BRUTE, affecting, run_armor_check(affecting, "blunt", damage = dam))) // SURREALIS-EDIT - ORIGINAL
+	if(affecting && apply_damage(armor_reduced_damage(dam, run_armor_check(affecting, "blunt", damage = dam), "blunt"), BRUTE, affecting, 0))
+	// [/SURREALIS-EDIT]
 		update_damage_overlays()
-		if(levels >= 1)
+		// [SURREALIS-EDIT] - VRCOMBAT
+		// if(levels >= 1) // SURREALIS-EDIT - ORIGINAL
+		if(levels >= 1 && !affecting.crit_immune_to())
+		// [/SURREALIS-EDIT]
 			//absurd damage to guarantee a crit
 			affecting.try_crit(BCLASS_TWIST, 300)
 
@@ -525,7 +531,10 @@
 			if(bloodloss > 0)
 				usedloss = bloodloss
 
-			hud_used.bloods.cut_overlays()
+			// [SURREALIS-EDIT] - PLASMA_OPTS
+			// hud_used.bloods.cut_overlays() // SURREALIS-EDIT - ORIGINAL
+			var/list/blood_overlays = list()
+			// [/SURREALIS-EDIT]
 			if(usedloss <= 0)
 				hud_used.bloods.icon_state = "dam0"
 				if(toxloss > 0)
@@ -541,7 +550,10 @@
 							toxoverlay = "toxloss80"
 						if(100 to 999)
 							toxoverlay = "toxloss100"
-					hud_used.bloods.add_overlay(toxoverlay)
+					// [SURREALIS-EDIT] - PLASMA_OPTS
+					// hud_used.bloods.add_overlay(toxoverlay) // SURREALIS-EDIT - ORIGINAL
+					blood_overlays += toxoverlay
+					// [/SURREALIS-EDIT]
 
 				if(oxyloss > 0)
 					var/oxyoverlay
@@ -556,7 +568,10 @@
 							oxyoverlay = "oxyloss80"
 						if(100 to 999)
 							oxyoverlay = "oxyloss100"
-					hud_used.bloods.add_overlay(oxyoverlay)
+					// [SURREALIS-EDIT] - PLASMA_OPTS
+					// hud_used.bloods.add_overlay(oxyoverlay) // SURREALIS-EDIT - ORIGINAL
+					blood_overlays += oxyoverlay
+					// [/SURREALIS-EDIT]
 			else
 				var/used = round(usedloss, 10)
 				if(used <= 80)
@@ -576,7 +591,17 @@
 						painoverlay = "painloss80"
 					if(100 to 999)
 						painoverlay = "painloss100"
-				hud_used.bloods.add_overlay(painoverlay)
+				// [SURREALIS-EDIT] - PLASMA_OPTS
+				// hud_used.bloods.add_overlay(painoverlay) // SURREALIS-EDIT - ORIGINAL
+				blood_overlays += painoverlay
+			var/atom/movable/screen/healths/blood/blood_hud = hud_used.bloods
+			var/overlay_key = jointext(blood_overlays, "|")
+			if(overlay_key != blood_hud.shown_overlay_key)
+				blood_hud.shown_overlay_key = overlay_key
+				blood_hud.cut_overlays()
+				for(var/blood_overlay in blood_overlays)
+					blood_hud.add_overlay(blood_overlay)
+				// [/SURREALIS-EDIT]
 
 /*		if(hud_used.healthdoll)
 			hud_used.healthdoll.cut_overlays()
@@ -608,6 +633,9 @@
 			else
 				hud_used.healthdoll.icon_state = "healthdoll_DEAD"*/
 
+		// [SURREALIS-EDIT] - VRCOMBAT
+		// SURREALIS-EDIT - ORIGINAL
+		/*
 		if(hud_used.stamina)
 			if(stat != DEAD)
 				. = 1
@@ -698,6 +726,11 @@
 					hud_used.energy.icon_state = "energy10"
 				else if(energy > 0)
 					hud_used.energy.icon_state = "energy5"
+		*/
+		if((hud_used.stamina || hud_used.energy) && stat != DEAD)
+			. = 1
+			update_fatigue_bars()
+		// [/SURREALIS-EDIT]
 
 /mob/living/carbon/human/fully_heal(admin_revive = FALSE, break_restraints = FALSE)
 	dna?.species.spec_fully_heal(src)

@@ -88,6 +88,12 @@
 		var/mob/dead/observer/observer = mob
 		observer.next_gmove = world.time + (world.tick_lag * GLOB.observer_move_delay_multiplier)
 		move_delay = world.time
+		// [SURREALIS-ADD] - PLASMA_OPTS
+		if(observer.updating_glide_size)
+			var/ghost_glide = MOVEMENT_ADJUSTED_GLIDE_SIZE(max(world.tick_lag * GLOB.observer_move_delay_multiplier, world.tick_lag), 1)
+			if(observer.glide_size != ghost_glide)
+				observer.set_glide_size(ghost_glide)
+		// [/SURREALIS-ADD]
 	else
 		move_delay = world.time + world.tick_lag //this is here because Move() can now be called mutiple times per tick
 	if(!mob || !mob.loc)
@@ -123,7 +129,8 @@
 		return FALSE
 
 	if(mob.shifting)
-		mob.pixel_shift(direct)
+		var/mob/pose_target = mob.get_pixel_shift_target()
+		pose_target?.pixel_shift(direct)
 		return FALSE
 	else if(mob.is_shifted)
 		mob.unpixel_shift()
@@ -187,10 +194,13 @@
 			L.sprinted_tiles = 0
 
 	. = ..()
-
+	var/scalar = 1
 	if((direct & (direct - 1)) && mob.loc == n) //moved diagonally successfully
+		scalar = 1/sqrt(2)
 		add_delay *= 2
-	mob.set_glide_size(DELAY_TO_GLIDE_SIZE(add_delay))
+		add_delay *= scalar
+	mob.set_glide_size(MOVEMENT_ADJUSTED_GLIDE_SIZE(add_delay, scalar))
+
 	move_delay += add_delay
 	if(.) // If mob is null here, we deserve the runtime
 		if(mob.throwing)
@@ -595,6 +605,11 @@
 			rogue_sneaking = FALSE
 		return
 
+	// [SURREALIS-ADD] - PLASMA_OPTS
+	if(!reset && !rogue_sneaking && m_intent != MOVE_INTENT_SNEAK && alpha == initial(alpha))
+		return
+
+	// [/SURREALIS-ADD]
 	var/turf/T = get_turf(src)
 	if(!T) //if the turf they're headed to is invalid
 		return
