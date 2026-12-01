@@ -41,6 +41,7 @@
 			clear_enemies()
 			visible_message(span_notice("[src] calms down."))
 			LoseTarget()
+			ai_calm_down()
 		else
 			if(!(M in friends))
 				friends += M

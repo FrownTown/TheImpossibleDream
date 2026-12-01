@@ -1,10 +1,7 @@
 /mob/living/proc/is_drawing_ranged()
 	if(client)
 		return client.charging && used_intent?.tranged && !used_intent.tshield
-	var/datum/ai_controller/controller = ai_controller
-	if(!controller)
-		return FALSE
-	var/list/board = controller.blackboard
+	var/list/board = ai_blackboard()
 	if(!board || !board[BB_ARCHER_NPC_BOW])
 		return FALSE
 	var/release_at = board[BB_ARCHER_NPC_AIM_RELEASE]

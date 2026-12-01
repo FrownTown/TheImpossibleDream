@@ -21,11 +21,6 @@
 
 
 /bt_behavior/basic_melee_attack/perform(delta_time, datum/behavior_tree/node/parallel/root/controller, target_key, targetting_datum_key, hiding_location_key)
-	if (isliving(controller.pawn))
-		var/mob/living/pawn = controller.pawn
-		if (world.time < pawn.melee_cooldown)
-			return AI_BEHAVIOR_INSTANT
-
 	var/mob/living/simple_animal/basic_mob = controller.pawn
 	//targetting datum will kill the action if not real anymore
 	var/atom/target = controller.blackboard[target_key]
@@ -44,10 +39,14 @@
 	var/forced_zone = controller.blackboard[BB_FORCED_ATTACK_ZONE]
 	if(forced_zone)
 		basic_mob.zone_selected = forced_zone
+	if(!length(basic_mob.possible_a_intents))
+		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 	basic_mob.a_intent = pick(basic_mob.possible_a_intents) //randomized intent
 
 	var/atom/swing_at = resolve_swing_target(controller, basic_mob, target, target_key, hiding_target)
 	if(!swing_at)
+		return AI_BEHAVIOR_DELAY
+	if(world.time >= basic_mob.next_move && !basic_mob.claim_pack_swing(target))
 		return AI_BEHAVIOR_DELAY
 	basic_mob.ClickOn(swing_at, list())
 
@@ -71,44 +70,14 @@
 /bt_behavior/basic_melee_attack/proc/resolve_swing_target(datum/behavior_tree/node/parallel/root/controller, mob/living/pawn, atom/target, target_key, atom/hiding_target)
 	var/turf/locked_turf = get_turf(target)
 	// Hates using sleep but it works, timer spam is worse anyway
-	sleep(max(MELEE_NPC_REACTION_TIME_MIN, MELEE_NPC_REACTION_TIME_BASE - round((pawn.STAPER + pawn.STAINT) / MELEE_NPC_REACTION_PER_STAT_POINT)))
+	sleep(pawn.npc_reaction_time())
 
 	if(QDELETED(pawn) || QDELETED(target) || QDELETED(controller) || controller.pawn != pawn)
 		return null
 
-	var/swing_reach = pawn.used_intent?.reach || 1
-	if(!pawn.CanReach(target, pawn.get_active_held_item()) && locked_turf && get_dist(pawn, locked_turf) > swing_reach)
+	. = pawn.pick_swing_target(target, locked_turf, hiding_target)
+	if(!.)
 		finish_action(controller, FALSE, target_key)
-		return null
-
-	if(hiding_target)
-		return hiding_target
-	if(!locked_turf || get_dist(pawn, locked_turf) > swing_reach)
-		return target
-
-	if(get_turf(target) != locked_turf)
-		if(AI_INT_SCALE_PROB(pawn, MELEE_NPC_TRACK_CEILING_CHANCE))
-			AI_THINK(pawn, "WHIFF: target moved but we tracked - hit anyway")
-			return target
-		AI_THINK(pawn, "WHIFF: target stepped off [locked_turf], swinging at empty tile")
-		return locked_turf
-
-	if(AI_INT_SCALE_PROB(pawn, 100 - MELEE_NPC_WHIFF_FLOOR_CHANCE))
-		return target
-
-	var/list/nearby = list()
-	for(var/turf/candidate in range(1, locked_turf))
-		if(candidate == locked_turf || candidate.density)
-			continue
-		if(get_dist(pawn, candidate) > swing_reach)
-			continue
-		nearby += candidate
-	if(!length(nearby))
-		return target
-
-	var/turf/sloppy = pick(nearby)
-	AI_THINK(pawn, "WHIFF: sloppy swing, hit [sloppy] instead of target")
-	return sloppy
 
 
 /bt_behavior/basic_ranged_attack

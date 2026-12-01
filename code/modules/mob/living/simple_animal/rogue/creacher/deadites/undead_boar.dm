@@ -81,7 +81,8 @@
 /mob/living/carbon/human/species/wildshape/terrorhog
 	name = "The Terrorhog"
 	race = /datum/species/terrorhog
-	ai_controller = /datum/ai_controller/human_npc
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc
 	d_intent = INTENT_PARRY
 	dodgetime = 10
 	pixel_x = -16

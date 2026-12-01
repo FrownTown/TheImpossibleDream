@@ -359,17 +359,11 @@
 
 /datum/behavior_tree/node/sequence/combat_volf
 	my_nodes = list(
-		/datum/behavior_tree/node/selector/acquire_target,
-		/datum/behavior_tree/node/decorator/cooldown/call_reinforcements_wrapper,
-		/datum/behavior_tree/node/decorator/observer/target_death/engage_volf_wrapped
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/native_call_reinforcements,
+		/datum/behavior_tree/node/action/native_attack_obstructions,
+		/datum/behavior_tree/node/action/native_melee/circler,
 	)
-
-/datum/behavior_tree/node/decorator/cooldown/call_reinforcements_wrapper
-	child = /datum/behavior_tree/node/action/call_reinforcements
-	cooldown_time = 2 SECONDS
-
-/datum/behavior_tree/node/decorator/observer/target_death/engage_volf_wrapped
-	child = /datum/behavior_tree/node/selector/engage_target
 
 // ------------------------------------------------------------------------------
 // HOSTILE TREES
@@ -610,29 +604,29 @@
 
 // VOLF
 /datum/behavior_tree/node/selector/volf_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/volf_wrapper
-
-/datum/behavior_tree/node/decorator/service/aggressor_manager/volf_wrapper
-	child = /datum/behavior_tree/node/decorator/service/health_monitor/volf_health_wrapper
-
-/datum/behavior_tree/node/decorator/service/health_monitor/volf_health_wrapper
-	threshold = 0.4
-	child = /datum/behavior_tree/node/decorator/service/chatter/volf_chatter
-
-/datum/behavior_tree/node/decorator/service/chatter/volf_chatter
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
 	child = /datum/behavior_tree/node/selector/volf_logic
+	converted_from = /datum/ai_controller/volf
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	interesting_dist = AI_DEFAULT_INTERESTING_DIST
+	max_target_distance = 14
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+		BB_BASIC_MOB_TAMED = FALSE,
+	)
 
 /datum/behavior_tree/node/selector/volf_logic
 	my_nodes = list(
-		/datum/behavior_tree/node/decorator/observer/aggressor_reaction/reaction_wrapper,
-		/datum/behavior_tree/node/decorator/observer/self_preservation/injury_flee_wrapper,
-		/datum/behavior_tree/node/decorator/observer/path_blocked/smash_wrapper,
+		/datum/behavior_tree/node/sequence/native_flee,
 		/datum/behavior_tree/node/sequence/combat_volf,
-		/datum/behavior_tree/node/decorator/retry/move_to_dest_retry,
-		/datum/behavior_tree/node/sequence/scavenge,
-		/datum/behavior_tree/node/sequence/corpse_scavenge,
-		/datum/behavior_tree/node/sequence/idle
+		/datum/behavior_tree/node/sequence/native_corpse_scavenge,
+		/datum/behavior_tree/node/sequence/native_forage,
+		/datum/behavior_tree/node/sequence/native_appended_travel,
+		/datum/behavior_tree/node/sequence/native_appended_travel/and_clear_target,
+		/datum/behavior_tree/node/sequence/native_appended_travel/reinforce,
+		/datum/behavior_tree/node/sequence/native_appended_travel/wander,
+		/datum/behavior_tree/node/sequence/native_appended_deadite_migration,
 	)
 
 // BIGRAT

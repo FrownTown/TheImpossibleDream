@@ -33,6 +33,7 @@
 	// When a node returns RUNNING, we store it here and call it directly on the next tick
 	// When it returns SUCCESS or FAILURE, we clear this and traverse from root again
 	var/datum/behavior_tree/node/running_node
+	var/think_pass = 0
 
 	// These are timestamp variables to track when commonly-done things should happen. Very lightweight compared to a timer datum. These can get randomized later.
 	// Anything that needs to be checked every tick should be stored here, rather than in the blackboard, to minimize list operations.
@@ -85,6 +86,8 @@
 	ai_root = new /datum/behavior_tree/node/parallel/root(typepath, src)
 	if(!ai_root.blackboard)
 		ai_root.blackboard = new
+	if(!ai_root.planner)
+		ai_root.setup_native(src)
 	configure_ai_root()
 	SSai.Register(src)
 
@@ -304,19 +307,57 @@
 /datum/behavior_tree/node/parallel/root/evaluate(mob/living/npc, atom/target, list/blackboard)
 	move_node.evaluate(npc, target, blackboard)
 
-	if(running_node)
-		var/result = running_node.evaluate(npc, target, blackboard)
-		if(result != NODE_RUNNING)
+	if(running_node && (world.time < next_think_tick || !running_node.interruptible()))
+		if(world.time >= next_think_tick && !npc.doing)
+			tick_tree_service(npc, blackboard)
+		if(running_node && running_node.evaluate(npc, target, blackboard) != NODE_RUNNING)
 			running_node = null
-	else
-		main_node.evaluate(npc, target, blackboard)
+		return NODE_SUCCESS
 
+	var/datum/behavior_tree/node/action/previous = running_node
+	running_node = null
+	think_pass++
+	if(run_main_pass(npc, target, blackboard) == BT_PASS_DEFERRED)
+		deferred_previous = previous
+		return NODE_SUCCESS
+	finish_main_pass(previous)
 	return NODE_SUCCESS
+
+/datum/behavior_tree/node/parallel/root/proc/finish_main_pass(datum/behavior_tree/node/action/previous)
+	deferred_previous = null
+	if(previous && previous.reached_pass != think_pass && pawn && !QDELETED(pawn))
+		previous.my_action.abort(pawn, blackboard)
+
+/datum/behavior_tree/node/parallel/root/proc/run_main_pass(mob/living/npc, atom/pass_target, list/pass_blackboard)
+	main_node.evaluate(npc, pass_target, pass_blackboard)
+
+/datum/behavior_tree/node/parallel/root/proc/tick_tree_service(mob/living/npc, list/blackboard)
+	next_think_tick += next_think_delay
+	if(next_think_tick <= world.time)
+		next_think_tick = world.time + next_think_delay - ((world.time - next_think_tick) % next_think_delay)
+	var/datum/behavior_tree/node/sequence/main/main_sequence = main_node
+	var/datum/behavior_tree/node/decorator/service/tree_service = main_sequence.my_nodes[length(main_sequence.my_nodes)]
+	if(istype(tree_service) && world.time >= tree_service.next_fire)
+		tree_service.service_tick(npc, blackboard)
+		tree_service.next_fire = world.time + tree_service.interval
+
+/datum/behavior_tree/node/parallel/root/proc/abort_running()
+	var/datum/behavior_tree/node/action/previous = running_node
+	running_node = null
+	if(previous && pawn)
+		previous.my_action.abort(pawn, blackboard)
+
+/datum/behavior_tree/node/proc/interruptible()
+	return TRUE
+
+/datum/behavior_tree/node/action/interruptible()
+	return my_action.interruptible
 
 // ACTION (These are the "leaf" nodes that do the actual work by running bt_action datums.)
 // This is a wrapper class. Each instance can hold a specific action datum.
 /datum/behavior_tree/node/action
 	var/bt_action/my_action
+	var/reached_pass = 0
 	var/invert = FALSE // If TRUE, success becomes failure and vice-versa.
 
 /datum/behavior_tree/node/action/New(set_invert)
@@ -340,6 +381,7 @@
 		#endif
 		return NODE_FAILURE
 
+	reached_pass = npc.ai_root?.think_pass
 	switch(BT_ACTION_EVAL(my_action, npc, target, blackboard))
 		if(NODE_SUCCESS)
 			node_state = invert ? NODE_FAILURE : NODE_SUCCESS
@@ -715,7 +757,7 @@
 	// Force the tree to re-evaluate from root to catch this interruption
 	if(!QDELETED(source) && isliving(source)) // Defensive programming I guess
 		var/mob/living/L = source
-		L.ai_root?.running_node = null
+		L.ai_root?.abort_running()
 
 /datum/behavior_tree/node/decorator/observer/evaluate(mob/living/npc, atom/target, list/blackboard)
 	register_signal_ref(npc) // Ensure registered
@@ -813,7 +855,7 @@
 		triggered = TRUE
 		if(istype(source, /mob/living))
 			var/mob/living/L = source
-			if(L.ai_root) L.ai_root.running_node = null
+			L.ai_root?.abort_running()
 
 // SELF PRESERVATION OBSERVER
 // Triggered when health is low
@@ -846,23 +888,32 @@
 
 /datum/behavior_tree/node/decorator/observer/target_death/evaluate(mob/living/npc, atom/target, list/blackboard)
 	// Register to the current target's death signal
+	var/mob/living/current_target = target_ref?.resolve()
 	if(target && isliving(target))
-		var/mob/living/current_target = target_ref?.resolve()
 		if(current_target != target)
 			// New target, re-register
 			if(current_target)
 				UnregisterSignal(current_target, observed_signal)
 			RegisterSignal(target, observed_signal, PROC_REF(on_signal))
 			target_ref = WEAKREF(target)
+	else if(target_ref)
+		if(current_target)
+			UnregisterSignal(current_target, observed_signal)
+		target_ref = null
+		triggered = FALSE
 
 	if(triggered)
 		triggered = FALSE
 		if(npc.ai_root)
-			npc.ai_root.running_node = null
+			npc.ai_root.abort_running()
 			npc.ai_root.target = null
 		return NODE_FAILURE
 
 	return child.evaluate(npc, target, blackboard)
+
+/datum/behavior_tree/node/decorator/observer/target_death/on_signal(datum/source)
+	SIGNAL_HANDLER
+	triggered = TRUE
 
 /datum/behavior_tree/node/decorator/observer/target_death/Destroy()
 	var/mob/living/target = target_ref?.resolve()
@@ -893,7 +944,7 @@
 	if(triggered)
 		triggered = FALSE
 		if(npc.ai_root)
-			npc.ai_root.running_node = null
+			npc.ai_root.abort_running()
 			blackboard -= AIBLK_MONSTER_BAIT
 		return NODE_FAILURE
 
@@ -942,3 +993,14 @@
 		var/mob/living/simple_animal/S = npc
 		if(S.food < 20) // Arbitrary threshold
 			SEND_SIGNAL(S, COMSIG_AI_HUNGRY)
+
+/datum/behavior_tree/node/decorator/progress_validator/stuck_sensor/evaluate(mob/living/npc, atom/target, list/blackboard)
+	var/result = child.evaluate(npc, target, blackboard)
+	if(result == NODE_SUCCESS)
+		last_loc = get_turf(npc)
+		stuck_since = 0
+	else if(!check_progress(npc, blackboard))
+		node_state = NODE_FAILURE
+		return node_state
+	node_state = result
+	return result

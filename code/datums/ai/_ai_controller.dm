@@ -281,7 +281,7 @@ have ways of interacting with a specific atom and control it. They posses a blac
 		return
 	var/last_hit = blackboard["bb_last_ranged_hit_time"] || 0
 	var/mob/last_shooter = blackboard["bb_last_ranged_attacker"]
-	var/commanded_travel = (current_movement_target == blackboard[BB_TRAVEL_DESTINATION])
+	var/commanded_travel = isturf(current_movement_target) || (current_movement_target == blackboard[BB_TRAVEL_DESTINATION])
 	if(commanded_travel || (last_shooter == current_movement_target && (world.time - last_hit < 15 SECONDS)))
 		return
 	CancelActions()
@@ -662,6 +662,8 @@ have ways of interacting with a specific atom and control it. They posses a blac
 			L.ai_controller.nudge_target_scan()
 		else if(L.ai_root?.planner)
 			L.ai_root.nudge_target_scan()
+		else if(L.ai_root)
+			L.ai_root.native_nudge_target_scan()
 
 ///Call this to add a behavior to the stack.
 /datum/ai_controller/proc/queue_behavior(behavior_type, ...)

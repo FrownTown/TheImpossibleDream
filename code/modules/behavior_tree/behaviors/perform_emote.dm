@@ -5,5 +5,5 @@
 	var/mob/living/living_pawn = controller.pawn
 	if(!istype(living_pawn))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
-	living_pawn.emote(emote)
+	living_pawn.ai_perform_emote(emote)
 	return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED

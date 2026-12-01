@@ -6,14 +6,10 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 	var/list/my_nodes = list()
 	var/idle_behavior
 	var/ai_movement = /datum/bt_movement/dumb
-	var/list/initial_blackboard
-	var/converted_from
-	var/max_target_distance = 14
 	var/can_climb_structures = TRUE
 	var/climb_interval = 10 SECONDS
 	var/continue_processing_when_client = FALSE
 	var/can_idle = TRUE
-	var/interesting_dist = AI_DEFAULT_INTERESTING_DIST
 
 /datum/behavior_tree/node/planner/New()
 	..()
@@ -30,6 +26,15 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 
 /datum/behavior_tree/node/planner/evaluate(mob/living/npc, atom/target, list/blackboard)
 	return NODE_SUCCESS
+
+/datum/behavior_tree/node/planner/proc/TryPossessPawn(mob/living/new_pawn)
+	return
+
+/datum/behavior_tree/node/planner/proc/UnpossessPawn(mob/living/old_pawn)
+	return
+
+/datum/behavior_tree/node/planner/proc/can_move(mob/living/moving_pawn)
+	return TRUE
 
 /datum/behavior_tree/node/subtree
 
@@ -101,7 +106,7 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 	var/movement_cooldown = 0
 	var/movement_delay = 0.1 SECONDS
 	var/repath_cooldown = 0
-	var/max_target_distance = 14
+	max_target_distance = 14
 	var/can_climb_structures = TRUE
 	var/next_climb_time = 0
 	var/climb_interval = 10 SECONDS
@@ -124,6 +129,7 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 	continue_processing_when_client = planner.continue_processing_when_client
 	can_idle = planner.can_idle
 	interesting_dist = planner.interesting_dist
+	planner.TryPossessPawn(owner)
 	RegisterSignal(owner, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_pawn_attacked))
 	RegisterSignal(owner, COMSIG_MOB_MOVESPEED_UPDATED, PROC_REF(on_movespeed_updated))
 	owner.update_move_intent_slowdown()
@@ -141,6 +147,7 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 /datum/behavior_tree/node/parallel/root/Destroy()
 	if(planner)
 		if(pawn)
+			planner.UnpossessPawn(pawn)
 			UnregisterSignal(pawn, list(COMSIG_ATOM_WAS_ATTACKED, COMSIG_MOB_MOVESPEED_UPDATED))
 		stop_planner()
 		CancelActions()
@@ -183,7 +190,7 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 		return FALSE
 	if(pawn.pulledby?.grab_state > GRAB_PASSIVE)
 		return FALSE
-	return TRUE
+	return planner.can_move(pawn)
 
 /datum/behavior_tree/node/parallel/root/proc/get_access()
 	return
@@ -423,7 +430,7 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 		return
 	var/last_hit = blackboard["bb_last_ranged_hit_time"] || 0
 	var/mob/last_shooter = blackboard["bb_last_ranged_attacker"]
-	var/commanded_travel = (current_movement_target == blackboard[BB_TRAVEL_DESTINATION])
+	var/commanded_travel = isturf(current_movement_target) || (current_movement_target == blackboard[BB_TRAVEL_DESTINATION])
 	if(commanded_travel || (last_shooter == current_movement_target && (world.time - last_hit < 15 SECONDS)))
 		return
 	CancelActions()

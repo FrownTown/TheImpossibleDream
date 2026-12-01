@@ -69,12 +69,7 @@
 		CRASH("upgrade_ai_controller called with non-controller typepath: [new_controller_type]")
 	if(HAS_TRAIT(src, TRAIT_AI_DISABLED))
 		return
-	if(istype(ai_controller, new_controller_type))
-		return // already on the right controller
-	if(ai_controller)
-		QDEL_NULL(ai_controller)
-	ai_controller = new_controller_type
-	InitializeAIController()
+	ai_upgrade_brain(new_controller_type)
 
 /// Melee-only human NPC. Same as base — the base class is already melee-focused since it
 /datum/ai_controller/human_npc/melee
@@ -144,12 +139,11 @@
 	for(var/mob/living/carbon/human/ally in view(5, user))
 		if(ally == user || ally.client || ally.stat == DEAD)
 			continue
-		var/datum/ai_controller/AC = ally.ai_controller
-		if(!istype(AC, /datum/ai_controller/human_npc))
+		if(!ally.ai_brain_is(/datum/ai_controller/human_npc))
 			continue
-		if(AC.blackboard[BB_BASIC_MOB_CURRENT_TARGET] != target)
+		if(ally.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET) != target)
 			continue
 		if(bb_key)
-			AC.set_blackboard_key(bb_key, max(AC.blackboard[bb_key] || 0, cd_end))
+			ally.ai_bb_set(bb_key, max(ally.ai_bb_get(bb_key) || 0, cd_end))
 		if(specialcd_duration)
 			ally.apply_status_effect(/datum/status_effect/debuff/specialcd, specialcd_duration)

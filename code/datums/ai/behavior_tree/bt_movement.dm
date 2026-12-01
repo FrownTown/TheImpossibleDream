@@ -92,7 +92,7 @@ GLOBAL_LIST_EMPTY(bt_movements)
 				return
 
 	// Basic movement for targets on the same z-level with no existing path
-	if(end_turf?.z == movable_pawn?.z && !length(controller.movement_path) && !cliented && !always_advanced)
+	if(end_turf?.z == movable_pawn?.z && !length(controller.movement_path) && !cliented && !always_advanced && !swim_needs_planning(movable_pawn, current_turf, target_turf))
 		advanced = FALSE
 		var/can_move = controller.can_move()
 		var/current_loc = get_turf(movable_pawn)
@@ -240,7 +240,7 @@ GLOBAL_LIST_EMPTY(bt_movements)
 				return
 			COOLDOWN_START(controller, repath_cooldown, 0.3 SECONDS)
 			SSai.path_searches++
-			var/list/new_future_path = get_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
+			var/list/new_future_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
 				max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access())
 			if(QDELETED(controller))
 				return
@@ -262,7 +262,7 @@ GLOBAL_LIST_EMPTY(bt_movements)
 			return
 		COOLDOWN_START(controller, repath_cooldown, 0.5 SECONDS)
 		SSai.path_searches++
-		var/list/new_path = get_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
+		var/list/new_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
 			max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access())
 		if(QDELETED(controller))
 			return
@@ -325,7 +325,7 @@ GLOBAL_LIST_EMPTY(bt_movements)
 			return
 		COOLDOWN_START(controller, repath_cooldown, 2 SECONDS)
 		SSai.path_searches++
-		var/list/new_path = get_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), max_path_distance, max_path_distance, minimum_distance, adjacent = TYPE_PROC_REF(/turf, reachableTurftest3d), id=controller.get_access())
+		var/list/new_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), max_path_distance, max_path_distance, minimum_distance, adjacent = TYPE_PROC_REF(/turf, reachableTurftest3d), id=controller.get_access())
 		if(QDELETED(controller))
 			return
 		controller.movement_path = new_path
@@ -398,3 +398,12 @@ GLOBAL_LIST_EMPTY(bt_movements)
 			controller.CancelActions()
 	else
 		charge_diagonal_step(controller, current_loc)
+
+/datum/bt_movement/hybrid_pathing/proc/swim_needs_planning(atom/movable/pawn, turf/current_turf, turf/target_turf)
+	if(!isliving(pawn))
+		return FALSE
+	var/move_dir = get_dir(current_turf, target_turf)
+	for(var/turf/open/water/water_turf in list(current_turf, target_turf))
+		if(water_turf.is_swim_exhausting(pawn, move_dir))
+			return TRUE
+	return FALSE

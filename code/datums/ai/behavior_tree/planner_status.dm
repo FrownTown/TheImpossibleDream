@@ -2,7 +2,7 @@
 	var/ai_status
 	var/datum/cell_tracker/our_cells
 	var/can_idle = TRUE
-	var/interesting_dist = AI_DEFAULT_INTERESTING_DIST
+	interesting_dist = AI_DEFAULT_INTERESTING_DIST
 
 /datum/behavior_tree/node/parallel/root/proc/start_planner()
 	if(ai_status || QDELETED(pawn))
@@ -28,7 +28,8 @@
 	if(pawn)
 		UnregisterSignal(pawn, list(COMSIG_MOVABLE_Z_CHANGED, COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_MOB_STATCHANGE, COMSIG_MOVABLE_MOVED))
 	if(ai_status)
-		GLOB.planners_by_status[ai_status] -= src
+		if(planner)
+			GLOB.planners_by_status[ai_status] -= src
 		stop_previous_processing()
 		ai_status = null
 	our_cells = null
@@ -36,6 +37,10 @@
 /datum/behavior_tree/node/parallel/root/proc/set_ai_status(new_ai_status)
 	if(ai_status == new_ai_status)
 		return FALSE
+	if(!planner)
+		ai_status = new_ai_status
+		SSai.native_status_changed(pawn, new_ai_status)
+		return TRUE
 	if(ai_status)
 		GLOB.planners_by_status[ai_status] -= src
 	stop_previous_processing()
@@ -51,6 +56,8 @@
 			halt_movement()
 
 /datum/behavior_tree/node/parallel/root/proc/stop_previous_processing()
+	if(!planner)
+		return
 	switch(ai_status)
 		if(AI_STATUS_ON)
 			STOP_PROCESSING(SSai_behaviors, src)
@@ -97,7 +104,7 @@
 		set_ai_status(AI_STATUS_IDLE)
 
 /datum/behavior_tree/node/parallel/root/proc/wake_for_combat()
-	if(ai_status == AI_STATUS_ON)
+	if(!ai_status || ai_status == AI_STATUS_ON)
 		return
 	if(pawn.stat >= UNCONSCIOUS)
 		return
@@ -121,7 +128,7 @@
 /datum/behavior_tree/node/parallel/root/proc/update_grid(datum/source, datum/spatial_grid_cell/new_cell)
 	SIGNAL_HANDLER
 	set_new_cells()
-	if(current_movement_target)
+	if(planner && current_movement_target)
 		check_target_max_distance()
 
 /datum/behavior_tree/node/parallel/root/proc/on_client_enter(datum/source, atom/target)

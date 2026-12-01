@@ -50,7 +50,7 @@
 	aggressive = 1
 
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/fae/skirmisher/melee/reactive
+	bt_tree = /datum/behavior_tree/node/planner/fae/skirmisher/melee
 	move_base_delay = MOVEMENT_DELAY_SPD_10
 
 /mob/living/simple_animal/hostile/retaliate/rogue/fae/glimmerwing/Initialize(mapload)

@@ -41,7 +41,15 @@
 		else
 			var/maintain_range = controller.blackboard[BB_AGGRO_MAINTAIN_RANGE] || 12
 
-			if (!targetting_datum.can_attack(living_mob, current_target))
+			// [SURREALIS-EDIT] - VRCOMBAT
+			// if (!targetting_datum.can_attack(living_mob, current_target)) // SURREALIS-EDIT - ORIGINAL
+			var/bashing_toward = controller.blackboard[BB_OBSTACLE_BASH_TARGET] == current_target && world.time < (controller.blackboard[BB_OBSTACLE_BASH_UNTIL] || 0)
+			if (!bashing_toward && !targetting_datum.can_attack(living_mob, current_target))
+			// [/SURREALIS-EDIT]
+				controller.clear_blackboard_key(BB_HIGHEST_THREAT_MOB)
+				current_target = null
+
+			if(current_target && living_mob.ai_target_lost_from_sight(current_target))
 				controller.clear_blackboard_key(BB_HIGHEST_THREAT_MOB)
 				current_target = null
 
@@ -94,6 +102,8 @@
 
 	for(var/mob/living/pot_target in potential_targets)
 		if(QDELETED(pot_target) || pot_target.stat == DEAD)
+			continue
+		if(HAS_TRAIT(pot_target, TRAIT_RUN_FOR_IT))
 			continue
 		if(!targetting_datum.can_attack(living_mob, pot_target))
 			if(pot_target.has_ai_brain() && living_mob.faction_check_mob(pot_target, FALSE))

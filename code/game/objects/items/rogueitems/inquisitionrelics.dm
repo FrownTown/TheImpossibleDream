@@ -45,6 +45,8 @@
 			choice = new choice(realchest)
 			qdel(src)
 
+
+
 // Soul Churner - Music box which applies magic resistance to Inquisition members, greatly mood debuffs everyone not a Psydon worshipper.
 /obj/item/psydonmusicbox
 	name = "melancholic crankbox"
@@ -290,6 +292,8 @@
 						if(!H.has_status_effect(/datum/status_effect/buff/churnernegative))
 							H.apply_status_effect(/datum/status_effect/buff/churnernegative)
 
+
+
 /atom/movable/screen/alert/status_effect/buff/quelling_soulchurner
 	name = "Quelling Soulchurner"
 	desc = "I am bringing the twisted device to life, quelling the voices..."
@@ -478,179 +482,6 @@ Inquisitorial armory down here
 				new /obj/effect/temp_visual/censer_dust(get_turf(H))
 		else
 			to_chat(user, span_warning("They've already been blessed."))
-
-/mob/living/carbon/human/proc/has_active_golgatha()
-	for(var/obj/item/flashlight/flare/torch/lantern/psycenser/G in contents)
-		if(G.on)
-			return TRUE
-	return FALSE
-
-/mob/living/carbon/human/proc/process_golgatha_rebuke(mob/living/attacker)
-	if(!has_active_golgatha())
-		return
-	if(!HAS_TRAIT(src, TRAIT_SILVER_BLESSED)) // only people who is silverblessed can use golgatha's hidden feature
-		return
-	if(HAS_TRAIT(attacker, TRAIT_INQUISITION)) // wife abuse
-		return
-	new /obj/effect/temp_visual/censer_dust(get_turf(attacker))
-	new /obj/effect/temp_visual/censer_dust(get_turf(attacker))
-	new /obj/effect/temp_visual/frozen_mist_tile(get_turf(attacker))
-	if(issimple(attacker) || !attacker.mind)
-		attacker.apply_status_effect(/datum/status_effect/syonchurn, src)
-	attacker.adjustFireLoss(5)
-	var/zone = pick(BODY_ZONE_CHEST, BODY_ZONE_HEAD, BODY_ZONE_L_ARM, BODY_ZONE_R_ARM, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
-	arcyne_strike(src, attacker, null, 15, zone, BCLASS_BURN, PEN_NONE, "grief", TRUE, TRUE, FALSE, BURN, null, null, null, null)
-
-#define SYONCHURN_FILTER "syonchurn glow"
-
-/atom/movable/screen/alert/status_effect/syonchurn
-	name = "Dying Light"
-	desc = "The shard of Syon rejects my hostility against Psydon's anointed! Luminous fragments scour my body and spirit!"
-	icon_state = "supersunder"
-
-/datum/status_effect/syonchurn
-	id = "syon_churned"
-	alert_type = /atom/movable/screen/alert/status_effect/syonchurn
-	duration = -1
-	tick_interval = 2 SECONDS
-	examine_text = "<font color='#00fff2'><b>SUBJECTPRONOUN is seared in body and soul by motes of lingering comet dust!</b></font>"
-	status_type = STATUS_EFFECT_REFRESH
-	effectedstats = list(STATKEY_LCK = -2, STATKEY_SPD = -3)
-	var/datum/weakref/debuffer
-	var/outline_colour = "#70d1e2"
-	var/intensity = 1
-	var/range = 4
-	var/damage_per_tick = 0.25
-	var/agony = 0
-
-/datum/status_effect/syonchurn/on_creation(mob/living/new_owner, mob/living/caster, potency)
-	if(potency)
-		intensity = potency
-	if(caster)
-		debuffer = WEAKREF(caster)
-	return ..()
-
-/datum/status_effect/syonchurn/on_apply()
-	var/filter = owner.get_filter(SYONCHURN_FILTER)
-	if(!filter)
-		owner.add_filter(SYONCHURN_FILTER, 2, list("type" = "outline", "color" = outline_colour, "alpha" = 200, "size" = 1))
-	// [SURREALIS-EDIT] - LORE
-	// to_chat(owner, span_warning("Brilliant fragments of comet-light burst around me, repelling my violent intent!")) // SURREALIS-EDIT - ORIGINAL
-	to_chat(owner, span_warning("Brilliant fragments of prismatic scar-light burst around me, repelling my violent intent!"))
-	// [/SURREALIS-EDIT]
-	return TRUE
-
-/datum/status_effect/syonchurn/refresh()
-	. = ..()
-	if(intensity <= 10)
-		intensity++
-		if(prob(25))
-			to_chat(owner, span_boldwarning("The shard's radiance intensifies, scourging me for my aggression!"))
-
-/datum/status_effect/syonchurn/process()
-	. = ..()
-	if(!owner)
-		qdel(src)
-		return
-	var/mob/living/carbon/human/source = debuffer?.resolve()
-	if(!source)
-		qdel(src)
-		return
-	if(!source.has_active_golgatha())
-		to_chat(owner, span_blue("As the Golgatha is sealed, the searing dust fades into nothing."))
-		qdel(src)
-		return
-	if(get_dist(source, owner) > range)
-		to_chat(owner, span_blue("Away from the Golgatha's radiance, the searing dust fades into nothing."))
-		qdel(src)
-		return
-
-	owner.adjustFireLoss(damage_per_tick * intensity) // the 'damaging armor over time' noises were infuriating for me
-	if(owner.getFireLoss() >= 300 && !owner.mind)
-		owner.apply_status_effect(/datum/status_effect/syonforgive,	source)
-		qdel(src)
-		return
-
-	if(world.time >= agony)
-		agony = world.time + rand(5,15) SECONDS
-		to_chat(owner, span_blue("Blue motes of a dying light burn through my flesh and soul!"))
-		new /obj/effect/particle_effect/thick_steam(get_turf(owner))
-		if(prob(50) && !HAS_TRAIT(owner, TRAIT_NOPAIN))
-			owner.emote("pain")
-
-/datum/status_effect/syonchurn/on_remove()
-	owner.remove_filter(SYONCHURN_FILTER)
-
-#undef SYONCHURN_FILTER
-
-/datum/status_effect/syonforgive
-	id = "syon_forgive"
-	duration = 6 SECONDS
-	tick_interval = -1
-	status_type = STATUS_EFFECT_UNIQUE
-	var/forgiving = FALSE
-	var/datum/weakref/redeemer
-
-/datum/status_effect/syonforgive/on_creation(mob/living/new_owner, mob/living/caster)
-	if(caster)
-		redeemer = WEAKREF(caster)
-	return ..()
-
-/datum/status_effect/syonforgive/process()
-	if(forgiving)
-		return
-	forgiving = TRUE
-	var/mob/living/L = owner
-	if(!L)
-		return FALSE
-	if(L.mob_biotypes & MOB_UNDEAD)
-		L.Stun(5 SECONDS)
-		L.revive(full_heal = TRUE)
-		L.set_resting(FALSE, FALSE)
-		L.visible_message(span_blue("<i>[L] falls still as the dark forces keeping it together wane. Their body crumbles into ash.</i>"))
-		addtimer(CALLBACK(src, PROC_REF(exorcise)), 2 SECONDS)
-		return TRUE
-	var/list/guilt_messages = list(
-		"[L]'s guilt becomes too much to bear. They flee, weeping.",
-		"[L] breaks beneath the weight of their sins and staggers away in tears.",
-		"[L]'s resolve crumbles. They turn away, unable to face what they have done.",
-		"[L] is overcome by remorse, fleeing with tears in their eyes.",
-		"[L] lowers their head in shame and retreats, sobbing.",
-		"[L] trembles as their regrets consume them. They flee from sight.",
-		"[L]'s heart sinks beneath their guilt. They escape in sorrow.",
-		"[L] cannot bear the burden of their actions any longer and runs away.",
-		"[L] is haunted by their own conscience and flees in despair.",
-		"[L]'s soul cries out beneath the weight of their guilt. They retreat, weeping."
-	)
-	L.visible_message(span_blue(pick(guilt_messages)))
-	L.revive(full_heal = TRUE)
-	L.set_resting(FALSE, FALSE)
-	L.emote("cry")
-	L.Stun(5 SECONDS)
-	sleep(15)
-	L.ai_remove_brain()
-	var/mob/living/source = redeemer?.resolve()
-	if(source)
-		walk_away(L, source, 100, 2)
-	addtimer(CALLBACK(src, PROC_REF(fade)), 5 SECONDS)
-	return TRUE
-
-/datum/status_effect/syonforgive/proc/exorcise()
-	if(QDELETED(owner))
-		return
-	var/mob/living/L = owner
-	L.dust()
-	qdel(src)
-/datum/status_effect/syonforgive/proc/fade()
-	if(QDELETED(owner))
-		return
-	animate(owner, alpha = 0, time = 4 SECONDS)
-	addtimer(CALLBACK(src, PROC_REF(delete_owner)), 4 SECONDS)
-/datum/status_effect/syonforgive/proc/delete_owner()
-	if(QDELETED(owner))
-		return
-	qdel(owner)
-	qdel(src)
 
 /obj/effect/temp_visual/censer_dust
 	icon = 'icons/effects/effects.dmi'
@@ -975,6 +806,7 @@ Inquisitorial armory down here
 				return list("shrink" = 0.5,"sx" = -4,"sy" = -6,"nx" = 9,"ny" = -6,"wx" = -6,"wy" = -4,"ex" = 4,"ey" = -6,"northabove" = 0,"southabove" = 1,"eastabove" = 1,"westabove" = 0,"nturn" = 0,"sturn" = 90,"wturn" = 93,"eturn" = -12,"nflip" = 0,"sflip" = 1,"wflip" = 0,"eflip" = 0)
 			if("onbelt")
 				return list("shrink" = 0.3,"sx" = -2,"sy" = -5,"nx" = 4,"ny" = -5,"wx" = 0,"wy" = -5,"ex" = 2,"ey" = -5,"nturn" = 0,"sturn" = 0,"wturn" = 0,"eturn" = 0,"nflip" = 0,"sflip" = 0,"wflip" = 0,"eflip" = 0,"northabove" = 0,"southabove" = 1,"eastabove" = 1,"westabove" = 0)
+
 
 /obj/item/inqarticles/garrote // Do not give this item out freely to other classes. Do not subtype this item for other classes. This is intended purely as the Confessor's identifying sidegrade, and as a bonus for the Inspector INQ. I will be very sad if you disregard this comment. Thank you. - Yische.
 	name = "\proper seizing garrote" // It's nonlethal. It's so silly and fun.
@@ -1369,6 +1201,7 @@ Inquisitorial armory down here
 			if("onbelt")
 				return list("shrink" = 0.3,"sx" = -2,"sy" = -5,"nx" = 4,"ny" = -5,"wx" = 0,"wy" = -5,"ex" = 2,"ey" = -5,"nturn" = 0,"sturn" = 0,"wturn" = 0,"eturn" = 0,"nflip" = 0,"sflip" = 0,"wflip" = 0,"eflip" = 0,"northabove" = 0,"southabove" = 1,"eastabove" = 1,"westabove" = 0)
 
+
 /obj/item/inqarticles/bmirror
 	name = "black mirror"
 	desc = ""
@@ -1562,6 +1395,7 @@ Inquisitorial armory down here
 	else
 		to_chat(user, span_warning("I need to open it first."))
 		return
+
 
 /obj/item/inqarticles/bmirror/attackby(obj/item/I, mob/user, params)
 	. = ..()

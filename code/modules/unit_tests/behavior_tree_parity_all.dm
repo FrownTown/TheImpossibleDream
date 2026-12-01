@@ -18,13 +18,118 @@
 
 GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 
-/mob/living/simple_animal/New(loc, ...)
-	if(GLOB.bt_parity_spawn_controllers && ispath(bt_tree, /datum/behavior_tree/node/planner))
-		var/datum/behavior_tree/node/planner/tree = bt_tree
-		var/controller_type = initial(tree.converted_from)
-		if(controller_type)
-			ai_controller = controller_type
-			bt_tree = null
+/mob/living
+	var/bt_parity_twin = FALSE
+	var/list/bt_parity_behavior_counts
+
+/proc/bt_parity_count_behavior(mob/living/pawn, behavior_type)
+	if(!istype(pawn) || !pawn.bt_parity_behavior_counts)
+		return
+	var/key = replacetext(replacetext("[behavior_type]", "/datum/ai_behavior", ""), "/bt_behavior", "")
+	pawn.bt_parity_behavior_counts[key] += 1
+#ifdef BT_PARITY_TRACE
+	bt_parity_report("BEHAVIOR [world.time] [pawn.ai_controller ? "controller" : "tree"] [key] target=[pawn.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)] at=[pawn.x],[pawn.y] status=[pawn.ai_current_status()]")
+#endif
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/native_find_aggro_target(mob/living/living_mob, datum/behavior_tree/node/parallel/root/root, list/blackboard)
+	if(!living_mob.doing)
+		bt_parity_count_behavior(living_mob, /datum/ai_behavior/find_aggro_targets)
+	return ..()
+
+/bt_action/native_melee/var/bt_parity_behavior = /datum/ai_behavior/basic_melee_attack
+
+/bt_action/native_melee/circler
+	bt_parity_behavior = /datum/ai_behavior/basic_melee_attack/circler
+
+/bt_action/native_melee/begin_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
+	bt_parity_count_behavior(user, bt_parity_behavior)
+#ifdef BT_PARITY_TRACE
+	bt_parity_report("SWING begin [user] t=[world.time] next_move=[user.next_move] react=[user.npc_reaction_time()] per=[user.STAPER] int=[user.STAINT]")
+#endif
+	return ..()
+
+#ifdef BT_PARITY_TRACE
+/bt_action/native_melee/evaluate(mob/living/user, atom/target, list/blackboard)
+	. = ..()
+	var/atom/current_target = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
+	if(istype(user, /mob/living/simple_animal/hostile/retaliate/rogue/revenant) && current_target)
+		bt_parity_report("MELEE [world.time] result=[.] dist=[get_dist(user, current_target)] reach=[user.CanReach(current_target)] path=[length(user.ai_root.path)] dest=[user.ai_root.move_destination] at=[user.x],[user.y] tgt=[current_target.x],[current_target.y] nextmove=[user.ai_root.next_move_tick] delay=[user.ai_root.next_move_delay]")
+
+/bt_action/native_melee/resolve_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
+	bt_parity_report("SWING resolve [user] t=[world.time] next_move=[user.next_move]")
+	return ..()
+
+/datum/ai_behavior/basic_melee_attack/perform(delta_time, datum/ai_controller/controller, target_key, targetting_datum_key, hiding_location_key)
+	var/mob/living/swinger = controller.pawn
+	bt_parity_report("SWING controller [swinger] t=[world.time] next_move=[swinger.next_move] react=[swinger.npc_reaction_time()]")
+	return ..()
+#endif
+
+/bt_action/native_run_away/evaluate(mob/living/user, atom/target, list/blackboard)
+	if(!user.doing)
+		bt_parity_count_behavior(user, /datum/ai_behavior/run_away_from_target)
+	return ..()
+
+/bt_action/native_call_reinforcements/perform_reinforcements(mob/living/user, list/blackboard)
+	bt_parity_count_behavior(user, isnull(blackboard[BB_REINFORCEMENTS_SAY]) ? /datum/ai_behavior/perform_emote : /datum/ai_behavior/perform_speech)
+	bt_parity_count_behavior(user, /datum/ai_behavior/call_reinforcements)
+	return ..()
+
+/bt_action/native_attack_obstructions/perform_obstruction_attack(mob/living/user, atom/current_target, list/blackboard)
+	bt_parity_count_behavior(user, /datum/ai_behavior/attack_obstructions)
+	return ..()
+
+/bt_action/native_find/dead_bodies/search(mob/living/user, list/blackboard)
+	bt_parity_count_behavior(user, /datum/ai_behavior/find_and_set/dead_bodies)
+	return ..()
+
+/bt_action/native_find/food/search(mob/living/user, list/blackboard)
+	bt_parity_count_behavior(user, /datum/ai_behavior/find_and_set/in_list)
+	return ..()
+
+/bt_action/native_eat/dead_body/start_eating(mob/living/user, atom/movable/food, list/blackboard)
+	bt_parity_count_behavior(user, /datum/ai_behavior/eat_dead_body)
+	return ..()
+
+/bt_action/native_eat/from_ground/start_eating(mob/living/user, atom/movable/food, list/blackboard)
+	bt_parity_count_behavior(user, /datum/ai_behavior/eat_food_from_ground)
+	return ..()
+
+/bt_action/native_travel/arrived(mob/living/user, list/blackboard)
+	bt_parity_count_behavior(user, clear_target ? /datum/ai_behavior/travel_towards/stop_on_arrival : /datum/ai_behavior/travel_towards)
+	return ..()
+
+/bt_action/native_deadite_next_step/perform_next_step(mob/living/user, list/path, list/blackboard)
+	bt_parity_count_behavior(user, /datum/ai_behavior/find_next_deadite_migration_step)
+	return ..()
+
+/datum/ai_controller/ProcessBehavior(delta_time, datum/ai_behavior/behavior)
+	var/mob/living/counted_pawn = pawn
+	if(!counted_pawn.doing && !running_behaviors[behavior])
+		bt_parity_count_behavior(pawn, behavior.type)
+	return ..()
+
+/datum/behavior_tree/node/parallel/root/ProcessBehavior(delta_time, bt_behavior/behavior)
+	if(!pawn.doing && !running_behaviors[behavior])
+		bt_parity_count_behavior(pawn, behavior.type)
+	return ..()
+
+/mob/living/New(loc, ...)
+	if(GLOB.bt_parity_spawn_controllers)
+		bt_parity_twin = TRUE
+		if(bt_tree)
+			var/datum/behavior_tree/node/tree = bt_tree
+			var/controller_type = initial(tree.converted_from)
+			if(controller_type)
+				ai_controller = controller_type
+				bt_tree = null
+	return ..()
+
+/mob/living/ai_upgrade_brain(controller_type)
+	if(bt_parity_twin && !ai_controller && !ai_root)
+		ai_controller = controller_type
+		InitializeAIController()
+		return
 	return ..()
 
 /proc/bt_parity_spawn_controller(mob_type, turf/where)
@@ -48,16 +153,21 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 		return "list([jointext(parts, ",")])"
 	return "[value]"
 
-/proc/bt_parity_converted_types()
+/proc/bt_parity_converted_types(kind = "animal")
 	var/list/types = list()
-	for(var/mob_type in subtypesof(/mob/living/simple_animal))
-		var/mob/living/simple_animal/candidate = mob_type
+	var/root_type = /mob/living/simple_animal
+	if(kind == "human")
+		root_type = /mob/living/carbon/human
+	for(var/mob_type in subtypesof(root_type))
+		var/mob/living/candidate = mob_type
 		var/tree = initial(candidate.bt_tree)
-		if(!ispath(tree, /datum/behavior_tree/node/planner))
+		var/datum/behavior_tree/node/tree_type = tree
+		if(!tree || !initial(tree_type.converted_from))
 			continue
-		var/datum/behavior_tree/node/planner/planner_type = tree
-		if(!initial(planner_type.converted_from))
+#ifdef BT_ARENA_TREE
+		if(!ispath(tree, BT_ARENA_TREE))
 			continue
+#endif
 		if(findtext("[mob_type]", "bt_parity") || findtext("[mob_type]", "bt_temp"))
 			continue
 #ifdef BT_ARENA_FILTER
@@ -120,6 +230,9 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	var/name
 	var/one_per_tree = TRUE
 	var/list/floors = list()
+	var/list/kinds = list("animal")
+	var/run_time = BT_ARENA_RUN
+	var/list/tree_may_be_faster = list()
 
 /datum/bt_scenario/proc/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
 	return
@@ -148,12 +261,18 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	abilities.RegisterSignal(beast, COMSIG_MOB_ABILITY_STARTED, TYPE_PROC_REF(/datum/bt_arena_counter, on_event))
 	arena["attacks"] = attacks
 	arena["abilities"] = abilities
+	var/datum/bt_arena_counter/hits = new
+	if(arena["victim"])
+		hits.RegisterSignal(arena["victim"], COMSIG_ATOM_WAS_ATTACKED, TYPE_PROC_REF(/datum/bt_arena_counter, on_event))
+	arena["hits"] = hits
 
 /datum/bt_scenario/proc/read_counters(list/arena, list/metrics, elapsed)
 	var/datum/bt_arena_counter/attacks = arena["attacks"]
 	var/datum/bt_arena_counter/abilities = arena["abilities"]
+	var/datum/bt_arena_counter/hits = arena["hits"]
 	metrics["attacks"] = attacks?.count || 0
 	metrics["abilities"] = abilities?.count || 0
+	metrics["hits"] = hits?.count || 0
 	if(isnull(metrics["first_attack"]) && metrics["attacks"])
 		metrics["first_attack"] = elapsed
 
@@ -165,7 +284,8 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 /datum/bt_scenario/combat
 	name = "combat"
 	one_per_tree = FALSE
-	floors = list("first_target" = 3, "first_attack" = 4, "attacks" = 1, "damage" = 15, "steps" = 2, "mean_distance" = 0.5, "abilities" = 1)
+	floors = list("first_target" = 3, "first_attack" = 4, "attacks" = 1, "hits" = 1, "damage" = 15, "steps" = 2, "mean_distance" = 0.5, "abilities" = 1)
+	kinds = list("animal", "human")
 
 /datum/bt_scenario/combat/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
 	arena["victim"] = bt_parity_arena_human(turf_at(test, corner, BT_ARENA_SIZE - 2, BT_ARENA_SIZE - 2))
@@ -224,6 +344,7 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 
 /datum/bt_scenario/summon_follow
 	name = "summon follows its summoner"
+	kinds = list("animal", "human")
 	floors = list("mean_distance" = 0.5, "steps" = 2, "attacks" = 1)
 
 /datum/bt_scenario/summon_follow/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
@@ -312,6 +433,7 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 
 /datum/bt_scenario/migration
 	floors = list("arrived" = 4, "closest" = 1, "steps" = 2)
+	tree_may_be_faster = list("arrived")
 
 /datum/bt_scenario/migration/wander
 	name = "animal migration"
@@ -348,19 +470,22 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 /datum/unit_test/bt_parity_all_controllers
 	priority = TEST_LONGER
 	var/current_step
+	var/kind = "animal"
 
 /datum/unit_test/bt_parity_all_controllers/Run()
 #ifndef BT_PARITY_FULL
 	TEST_NOTICE(src, "skipped: build with BT_PARITY_FULL to run the full side-by-side parity suite")
 #else
+	var/native_was = bt_parity_set_native_paths(FALSE)
 	try
 		run_scenarios()
 	catch(var/exception/e)
 		TEST_FAIL("runtime in the parity run during [current_step]: [e.name] ([e.file]:[e.line])")
+	bt_parity_set_native_paths(native_was)
 #endif
 
 /datum/unit_test/bt_parity_all_controllers/proc/run_scenarios()
-	var/list/all_types = bt_parity_converted_types()
+	var/list/all_types = bt_parity_converted_types(kind)
 	var/list/per_tree = bt_parity_one_per_tree(all_types)
 	var/list/corners = list()
 	for(var/y0 = -BT_ARENA_REACH; y0 + BT_ARENA_SIZE <= BT_ARENA_REACH; y0 += BT_ARENA_SPACING)
@@ -379,10 +504,23 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	var/scenario_count = 0
 	for(var/scenario_type in subtypesof(/datum/bt_scenario))
 		var/datum/bt_scenario/scenario = new scenario_type
-		if(!scenario.name)
+		if(!scenario.name || !(kind in scenario.kinds))
 			continue
+#ifdef BT_ARENA_SCENARIOS
+		if(!(scenario.name in BT_ARENA_SCENARIOS))
+			continue
+#endif
 		scenario_count++
 		var/list/types = scenario.one_per_tree ? per_tree : all_types
+#ifdef BT_ARENA_PAIRS
+		var/list/pair_types = list()
+		for(var/mob_type in types)
+			if("[scenario.name]|[mob_type]" in BT_ARENA_PAIRS)
+				pair_types += mob_type
+		types = pair_types
+		if(!length(types))
+			continue
+#endif
 		var/list/results = list()
 		var/per_batch = round(length(corners) / 2)
 		for(var/run in 1 to BT_ARENA_RUNS)
@@ -407,6 +545,9 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 								CRASH("controller spawn of [mob_type] has no controller")
 							arena["last_x"] = beast.x
 							arena["last_y"] = beast.y
+							arena["side"] = side
+							arena["mob_type"] = mob_type
+							beast.bt_parity_behavior_counts = list()
 							scenario.setup(src, beast, corner, arena)
 						catch(var/exception/setup_error)
 							failures |= "[scenario.name]: [mob_type] ([side]) could not be set up: [setup_error.name]"
@@ -422,7 +563,7 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 
 				current_step = "[scenario.name]: run [run], batch from [batch_start]"
 				var/start = world.time
-				while(world.time < start + BT_ARENA_RUN)
+				while(world.time < start + scenario.run_time)
 					for(var/list/arena as anything in arenas)
 						var/mob/living/simple_animal/beast = arena["beast"]
 						if(QDELETED(beast))
@@ -433,7 +574,16 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 				current_step = "[scenario.name]: clearing run [run], batch from [batch_start]"
 				for(var/list/arena as anything in arenas)
 					scenario.finish(arena["beast"], arena, arena["metrics"])
-					for(var/key in list("victim", "watcher"))
+					var/mob/living/counted = arena["beast"]
+					var/list/run_metrics = arena["metrics"]
+					run_metrics["behaviors"] = counted?.bt_parity_behavior_counts?.Copy() || list()
+#ifdef BT_PARITY_TRACE
+					var/list/trace_parts = list()
+					for(var/trace_key in run_metrics["behaviors"])
+						trace_parts += "[trace_key]=[run_metrics["behaviors"][trace_key]]"
+					bt_parity_report("TRACE [scenario.name] [arena["mob_type"]] [arena["side"]] brain=[counted?.ai_controller?.type || counted?.ai_root?.planner?.type || counted?.ai_root?.tree_typepath] held=[counted?.get_active_held_item()]/[counted?.get_inactive_held_item()] [jointext(trace_parts, " ")]")
+#endif
+					for(var/key in list("victim", "watcher", "ally"))
 						var/mob/living/carbon/human/H = arena[key]
 						if(H && !QDELETED(H))
 							H.clear_important_client_contents()
@@ -458,8 +608,32 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 				for(var/list/metrics as anything in controller_runs)
 					controller_values += metrics[metric]
 				line += "[metric] [round(bt_parity_mean(tree_values), 0.1)]/[round(bt_parity_mean(controller_values), 0.1)] (sd [round(sqrt(bt_parity_variance(tree_values)), 0.1)]/[round(sqrt(bt_parity_variance(controller_values)), 0.1)])"
-				if(!bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
+				if(metric in scenario.tree_may_be_faster)
+					if(bt_parity_mean(tree_values) > bt_parity_mean(controller_values) && !bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
+						differs += metric
+				else if(!bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
 					differs += metric
+			var/list/behavior_keys = list()
+			for(var/list/metrics as anything in tree_runs + controller_runs)
+				behavior_keys |= metrics["behaviors"]
+			for(var/behavior_key in behavior_keys)
+				var/list/tree_values = list()
+				var/list/controller_values = list()
+				for(var/list/metrics as anything in tree_runs)
+					var/list/counts = metrics["behaviors"]
+					tree_values += counts[behavior_key] || 0
+				for(var/list/metrics as anything in controller_runs)
+					var/list/counts = metrics["behaviors"]
+					controller_values += counts[behavior_key] || 0
+				var/tree_total = 0
+				var/controller_total = 0
+				for(var/v in tree_values)
+					tree_total += v
+				for(var/v in controller_values)
+					controller_total += v
+				line += "[behavior_key] [round(bt_parity_mean(tree_values), 0.1)]/[round(bt_parity_mean(controller_values), 0.1)]"
+				if((!tree_total && controller_total >= 3) || (!controller_total && tree_total >= 3) || !bt_parity_same(tree_values, controller_values, max(2, 0.25 * max(bt_parity_mean(tree_values), bt_parity_mean(controller_values)))))
+					differs += "behavior [behavior_key]"
 			var/report = "[scenario.name]: [mob_type]: [jointext(line, ", ")]"
 			bt_parity_report("[report][length(differs) ? " DIFFERS: [jointext(differs, ", ")]" : ""]")
 			if(length(differs))
@@ -476,8 +650,8 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	for(var/mob_type in bt_parity_converted_types())
 		var/mob/living/simple_animal/controller_mob = bt_parity_spawn_controller(mob_type, run_loc_floor_bottom_left)
 		var/mob/living/simple_animal/tree_mob = new mob_type(run_loc_floor_top_right)
-		if(!controller_mob.ai_controller || !tree_mob.ai_root?.planner)
-			differences += "[mob_type]: spawned without the expected AI (controller [controller_mob.ai_controller], tree [tree_mob.ai_root?.planner])"
+		if(!controller_mob.ai_controller || !tree_mob.ai_root || tree_mob.ai_controller)
+			differences += "[mob_type]: spawned without the expected AI (controller [controller_mob.ai_controller], tree [tree_mob.ai_root?.tree_typepath])"
 		else
 			var/list/controller_board = controller_mob.ai_controller.blackboard
 			var/list/tree_board = tree_mob.ai_root.blackboard

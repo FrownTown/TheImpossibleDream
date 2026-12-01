@@ -10,6 +10,7 @@
 #include "excidium\_excidium.dme"
 #include "greentext\_greentext.dme"
 #include "heretics\_heretics.dme"
+#include "impossible_ai\_impossible_ai.dme"
 #include "iconoclast_tweak\_iconoclast_tweak.dme"
 #include "inquisition_scom\_inquisition_scom.dme"
 #include "job_overrides\_job_overrides.dme"

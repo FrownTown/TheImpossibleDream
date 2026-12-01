@@ -107,6 +107,7 @@
  * Called after we set a blackboard key, forwards signal information.
  */
 /datum/behavior_tree/node/parallel/root/proc/post_blackboard_key_set(key)
+	native_mirror_key(key)
 	if (isnull(pawn))
 		return
 	SEND_SIGNAL(pawn, COMSIG_AI_BLACKBOARD_KEY_SET(key), key)
@@ -198,6 +199,7 @@
 /datum/behavior_tree/node/parallel/root/proc/clear_blackboard_key(key)
 	CLEAR_AI_DATUM_TARGET(blackboard[key], key)
 	blackboard[key] = null
+	native_mirror_key(key)
 	if(pawn)
 		SEND_SIGNAL(pawn, COMSIG_AI_BLACKBOARD_KEY_CLEARED(key))
 

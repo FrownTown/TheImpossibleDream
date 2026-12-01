@@ -56,7 +56,9 @@
 		setup_planner(typepath, owner)
 		return
 	main_node = new /datum/behavior_tree/node/sequence/main(typepath)
-	move_node = new /datum/behavior_tree/node/sequence/movement_tree()
+	var/datum/behavior_tree/node/tree_type = typepath
+	var/movement_type = initial(tree_type.movement_tree_type)
+	move_node = new movement_type()
 	my_nodes = list(main_node, move_node)
 
 // Main sequence wrapper for the main AI tree, used so we can separately check for think and move cooldowns

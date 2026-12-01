@@ -4,6 +4,7 @@
 
 /mob
 	var/datum/behavior_tree/node/parallel/root/ai_root
+	var/bt_tree
 
 // ==============================================================================
 // AI HELPER PROCS FOR MOBS
@@ -12,6 +13,9 @@
 /mob/living/proc/bt_give_target(atom/target)
 	if(!ai_root || stat == DEAD)
 		return FALSE
+	if(ai_root.converted_from)
+		ai_root.set_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET, target)
+		return TRUE
 	if(ismob(target))
 		ai_root.target = target
 		bt_mirror_target(target)
@@ -23,6 +27,9 @@
 		return FALSE
 
 /mob/living/proc/bt_lose_target()
+	if(ai_root?.converted_from)
+		ai_root.clear_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET)
+		return
 	if(ai_root)
 		// Remove the current target from aggressors list if present
 		if(ai_root.target && ai_root.blackboard[AIBLK_AGGRESSORS])
@@ -226,7 +233,7 @@
 	if(start_turf.z != dest_turf.z)
 		return null
 	SSai.path_searches++
-	var/list/found = get_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE)
+	var/list/found = bt_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE)
 	if(!length(found))
 		return null
 	for(var/turf/step as anything in found)

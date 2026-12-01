@@ -30,7 +30,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 		GLOB.ai_init_queue |= M
 		return
 
-	if(M?.ai_root?.planner)
+	if(M?.ai_root?.planner || M?.ai_root?.converted_from)
 		M.ai_root.start_planner()
 		return
 
@@ -39,14 +39,35 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 			M.ai_root.blackboard = new
 		active_mobs[M] = TRUE
 		SSspatial_grid.remove_ai_sleeper(M)
-		M.ai_root.next_think_tick = world.time + M.ai_root.next_think_delay
+		M.ai_root.next_think_tick = M.ai_root.converted_from ? max(SSai_controllers.next_fire, world.time) : world.time + M.ai_root.next_think_delay
 		M.ai_root.next_move_tick = world.time + M.ai_root.next_move_delay
 		GLOB.npc_list |= M
+
+/datum/controller/subsystem/processing/ai/proc/native_status_changed(mob/living/M, new_status)
+	switch(new_status)
+		if(AI_STATUS_ON)
+			sleeping_mobs -= M
+			SSspatial_grid.remove_ai_sleeper(M)
+			if(!active_mobs[M])
+				active_mobs[M] = TRUE
+				GLOB.npc_list |= M
+				M.ai_root.next_think_tick = max(SSai_controllers.next_fire, world.time)
+				M.ai_root.next_move_tick = world.time
+		if(AI_STATUS_IDLE)
+			active_mobs -= M
+			sleeping_mobs[M] = TRUE
+		if(AI_STATUS_OFF)
+			M.ai_root.native_cancel_actions()
+			active_mobs -= M
+			sleeping_mobs -= M
+			SSspatial_grid.remove_ai_sleeper(M)
 
 /datum/controller/subsystem/processing/ai/proc/Unregister(mob/living/M)
 	if(!M)
 		return
 	GLOB.ai_init_queue -= M
+	if(M.ai_root?.converted_from)
+		M.ai_root.stop_planner()
 
 	active_mobs -= M
 	sleeping_mobs -= M
@@ -59,7 +80,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 	QDEL_NULL(M.ai_root)
 
 /datum/controller/subsystem/processing/ai/proc/WakeUp(mob/living/M, forced = FALSE)
-	if(!M || !M.ai_root)
+	if(!M || !M.ai_root || M.ai_root.converted_from)
 		return
 	if(forced)
 		M.ai_root.ai_flags &= ~AI_FLAG_FORCESLEEP
@@ -73,7 +94,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 	active_mobs[M] = TRUE
 	if(M.ai_root.blackboard)
 		M.ai_root.blackboard -= AIBLK_HIBERNATION_TIMER
-	M.ai_root.next_think_tick = world.time // Let it think immediately
+	M.ai_root.next_think_tick = SSai_controllers.next_fire > world.time ? SSai_controllers.next_fire : world.time
 	M.ai_root.next_sleep_tick = world.time + M.ai_root.next_sleep_delay
 
 /datum/controller/subsystem/processing/ai/proc/GoToSleep(mob/living/M, forced = FALSE)
@@ -81,7 +102,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 		return
 	if(forced)
 		M.ai_root.ai_flags |= AI_FLAG_FORCESLEEP
-	if(M.ai_root.next_sleep_tick < world.time)
+	if(M.ai_root.converted_from || M.ai_root.next_sleep_tick < world.time)
 		sleeping_mobs[M] = TRUE
 		active_mobs -= M
 		SSspatial_grid.add_ai_sleeper(M)
@@ -100,8 +121,12 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 			continue
 
 		// Check if enough time has passed for the mob to think/move again.
-		if(current_time >= M.ai_root.next_think_tick || current_time >= M.ai_root.next_move_tick)
-			if(!(M.ai_root.ai_flags & (AI_FLAG_PERSISTENT|AI_FLAG_ASSUMEDIRECTCONTROL|AI_FLAG_FORCESLEEP)))
+		if(current_time >= M.ai_root.next_think_tick || current_time >= M.ai_root.next_move_tick || M.ai_root.running_node)
+			if(M.ai_root.converted_from)
+				if(!M.ai_root.running_node && M.ai_root.should_idle())
+					M.ai_root.set_ai_status(AI_STATUS_IDLE)
+					continue
+			else if(!(M.ai_root.ai_flags & (AI_FLAG_PERSISTENT|AI_FLAG_ASSUMEDIRECTCONTROL|AI_FLAG_FORCESLEEP)))
 				if(!SSspatial_grid.client_mob_in_square(T, AI_HIBERNATION_RANGE))
 					if(M.ai_root.blackboard)
 						if(!M.ai_root.blackboard[AIBLK_HIBERNATION_TIMER])
@@ -115,7 +140,12 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 
 			if(M.ai_root.run_started && current_time - M.ai_root.run_started < 5 SECONDS)
 				continue
-			INVOKE_ASYNC(M, TYPE_PROC_REF(/mob/living, RunAI))
+			if(M.ai_root.sync_dispatch)
+				M.RunAI()
+			else
+				INVOKE_ASYNC(M, TYPE_PROC_REF(/mob/living, RunAI))
+
+	run_deferred_passes()
 
 	for(var/mob/living/M as anything in unregister_queue)
 		Unregister(M)
@@ -126,6 +156,9 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 	unregister_queue.len = 0
 	sleep_queue.len = 0
 
+/datum/controller/subsystem/processing/ai/proc/run_deferred_passes()
+	return
+
 /datum/controller/subsystem/processing/ai/proc/wake_sleepers_near(mob/living/mover)
 	var/list/sleepers = SSspatial_grid.ai_sleepers_in_square(get_turf(mover), AI_HIBERNATION_RANGE)
 	if(!sleepers)
@@ -133,6 +166,8 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 	var/mover_is_ai = (mover.ai_root || mover.ai_controller) ? TRUE : FALSE
 	for(var/mob/living/sleeper as anything in sleepers)
 		if(sleeper == mover || !sleeper.ai_root)
+			continue
+		if(sleeper.ai_root.converted_from)
 			continue
 		if(mover_is_ai && mover.faction_check_mob(sleeper))
 			continue

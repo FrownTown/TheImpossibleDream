@@ -203,6 +203,7 @@
 			clear_enemies()
 			src.visible_message(span_notice("[src] calms down."))
 			LoseTarget()
+			ai_calm_down()
 		else
 			return
 	if(user)
@@ -225,6 +226,7 @@
 						clear_enemies()
 						src.visible_message(span_info("[src] calms down."))
 						LoseTarget()
+						ai_calm_down()
 				else
 					mob_timers["aggro_time"] = world.time
 		else

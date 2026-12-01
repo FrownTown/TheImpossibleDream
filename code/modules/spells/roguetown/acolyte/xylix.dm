@@ -73,7 +73,7 @@
 	d_intent = INTENT_PARRY
 	footstep_type = FOOTSTEP_MOB_BAREFOOT
 	del_on_death = TRUE
-	loot = list(/obj/item/bomb/smoke/decoy)
+	loot = list(/obj/item/explosive/impact/smoke/bomb/decoy)
 	ai_controller = null
 	bt_tree = /datum/behavior_tree/node/planner/rat/undead/summoned
 

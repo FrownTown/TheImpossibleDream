@@ -32,4 +32,5 @@
 
 	//new ai, old ai off
 	aggressive = 1
-	ai_controller = /datum/ai_controller/goat_tough //aggressive
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/goat_tough

@@ -73,7 +73,8 @@
 
 	else if (following)	// If we're following someone
 		var/mob/target = following.ai_controller?.blackboard[BB_BASIC_MOB_CURRENT_TARGET]
-		following.add_follower(pawn)
+		if(istype(following))
+			following.add_follower(pawn)
 
 		// If the follow target has a target or is dead, stop following
 		if (target || following.stat == DEAD)

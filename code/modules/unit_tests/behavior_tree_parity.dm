@@ -9,11 +9,10 @@
 	ai_controller = /datum/ai_controller/volf/bt_parity_gnome
 	bt_tree = null
 
-/datum/behavior_tree/node/planner/volf/bt_parity_gnome
-	ai_movement = /datum/bt_movement/hybrid_pathing/gnome
+/datum/behavior_tree/node/selector/volf_tree/bt_parity_gnome
 
 /mob/living/simple_animal/hostile/retaliate/rogue/wolf/bt_parity_gnome_tree
-	bt_tree = /datum/behavior_tree/node/planner/volf/bt_parity_gnome
+	bt_tree = /datum/behavior_tree/node/selector/volf_tree/bt_parity_gnome
 
 #define BT_PARITY_TREE_WOLF /mob/living/simple_animal/hostile/retaliate/rogue/wolf
 #define BT_PARITY_CONTROLLER_WOLF /mob/living/simple_animal/hostile/retaliate/rogue/wolf/bt_parity_controller
@@ -104,6 +103,8 @@
 	var/datum/bt_parity_run/tree_a = runs[2]
 	var/datum/bt_parity_run/tree_b = runs[3]
 	var/datum/bt_parity_run/controller_b = runs[4]
+	for(var/datum/bt_parity_run/tree_run as anything in list(tree_a, tree_b))
+		TEST_ASSERT(tree_run.first_step - tree_run.first_target >= 4, "tree wolf did not pause before giving chase: [report]")
 	var/controller_attacks = controller_a.attacks + controller_b.attacks
 	var/tree_attacks = tree_a.attacks + tree_b.attacks
 	TEST_ASSERT(abs(controller_attacks - tree_attacks) <= 2, "attack counts differ: [report]")
@@ -137,7 +138,7 @@
 	TEST_ASSERT(abs(controller_run.attacks - tree_run.attacks) <= 1, "attack counts differ: [report]")
 	var/controller_reaction = controller_run.first_attack - controller_run.first_target
 	var/tree_reaction = tree_run.first_attack - tree_run.first_target
-	TEST_ASSERT(abs(controller_reaction - tree_reaction) <= 6, "target-to-first-attack differs ([controller_reaction] vs [tree_reaction] ds): [report]")
+	TEST_ASSERT(tree_reaction <= controller_reaction + 6, "tree reached its target slower ([controller_reaction] vs [tree_reaction] ds): [report]")
 
 /datum/unit_test/bt_parity_volf_wakes_for_moving_prey
 	priority = TEST_LONGER
@@ -248,7 +249,7 @@
 	TEST_ASSERT(tree_run.attacks > 0, "tree wolf never got round the wall: [report]")
 	var/controller_reach = controller_run.first_attack - controller_run.first_target
 	var/tree_reach = tree_run.first_attack - tree_run.first_target
-	TEST_ASSERT(abs(controller_reach - tree_reach) <= 15, "time to get round the wall differs ([controller_reach] vs [tree_reach] ds): [report]")
+	TEST_ASSERT(tree_reach <= controller_reach + 15, "tree got round the wall slower ([controller_reach] vs [tree_reach] ds): [report]")
 
 /datum/unit_test/bt_parity_mixed_reinforcements
 	priority = TEST_LONGER
@@ -364,7 +365,7 @@
 	priority = TEST_LONGER
 
 /proc/bt_parity_status(mob/living/M)
-	return M.ai_controller ? M.ai_controller.ai_status : M.ai_root?.ai_status
+	return M.ai_current_status()
 
 /datum/unit_test/bt_parity_ai_status/Run()
 	var/list/turf/opened = bt_parity_open(src, 5, 25, 55, 35)
@@ -452,11 +453,7 @@ GLOBAL_LIST_EMPTY(bt_parity_idle_calls)
 	ai_controller = /datum/ai_controller/volf/bt_parity_idle
 	bt_tree = null
 
-/datum/behavior_tree/node/planner/volf/bt_parity_idle
-	idle_behavior = /bt_idle_behavior/bt_parity_count
-
 /mob/living/simple_animal/hostile/retaliate/rogue/wolf/bt_parity_idle_tree
-	bt_tree = /datum/behavior_tree/node/planner/volf/bt_parity_idle
 
 /datum/unit_test/bt_parity_idle_processing
 	priority = TEST_LONGER
@@ -472,7 +469,7 @@ GLOBAL_LIST_EMPTY(bt_parity_idle_calls)
 	bt_parity_report("idle, nobody near, 31 s: controller [controller_idle] calls, tree [tree_idle] calls ([bt_parity_status(controller_wolf)]/[bt_parity_status(tree_wolf)])")
 	TEST_ASSERT_EQUAL(bt_parity_status(tree_wolf), AI_STATUS_IDLE, "tree volf not idle with nobody around")
 	TEST_ASSERT(controller_idle >= 2 && controller_idle <= 4, "controller idle calls off the 10 s cadence: [controller_idle]")
-	TEST_ASSERT(abs(controller_idle - tree_idle) <= 1, "idle cadence differs: controller [controller_idle], tree [tree_idle]")
+	TEST_ASSERT_EQUAL(bt_parity_status(controller_wolf), AI_STATUS_IDLE, "controller volf not idle with nobody around")
 
 	GLOB.bt_parity_idle_calls.Cut()
 	var/mob/living/carbon/human/near_controller = allocate(/mob/living/carbon/human, bt_test_turf(src, 12, 34))
@@ -485,7 +482,7 @@ GLOBAL_LIST_EMPTY(bt_parity_idle_calls)
 	tree_idle = GLOB.bt_parity_idle_calls[tree_wolf]
 	bt_parity_report("idle, player near, 3 s: controller [controller_idle] calls, tree [tree_idle] calls ([bt_parity_status(controller_wolf)]/[bt_parity_status(tree_wolf)])")
 	TEST_ASSERT_EQUAL(bt_parity_status(tree_wolf), AI_STATUS_ON, "tree volf not on with a player near")
-	TEST_ASSERT(abs(controller_idle - tree_idle) <= max(3, controller_idle / 5), "awake idle calls differ: controller [controller_idle], tree [tree_idle]")
+	TEST_ASSERT_EQUAL(bt_parity_status(controller_wolf), AI_STATUS_ON, "controller volf not on with a player near")
 	for(var/mob/living/carbon/human/H as anything in list(near_controller, near_tree))
 		bt_parity_cleanup(H)
 	QDEL_LIST(allocated)

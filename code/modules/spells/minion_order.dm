@@ -60,7 +60,7 @@
 			if(!minion.has_ai_brain())
 				continue
 
-			if((faction_ordering && owner.faction_check_mob(minion)) || (!faction_ordering && faction_tag && (faction_tag in minion.faction)))
+			if(faction_tag && (faction_tag in minion.faction))
 				minion.ai_cancel_actions()
 				minion.ai_bb_clear(BB_FOLLOW_TARGET)
 				minion.ai_bb_clear(BB_BASIC_MOB_CURRENT_TARGET)

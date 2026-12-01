@@ -24,13 +24,13 @@
 	if(issimple(living_pawn)) //they're probably a farm animal
 		var/mob/living/simple_animal/hostile/retaliate/rogue/mob = controller.pawn
 		//Check if animal is full and not an overeater
-		if(mob.food >= mob.food_max && !mob.eat_forever) 
-			return AI_BEHAVIOR_DELAY
+		if(mob.food >= mob.food_max && !mob.eat_forever)
+			return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
 //Eat food below, dangerous, qdeletes
 		living_pawn.visible_message(span_danger("[living_pawn] munches on [target]!"))
 		if(do_after(mob, 5 SECONDS, target = target))
-			playsound(src,'sound/misc/eat.ogg', rand(30,60), TRUE)
+			playsound(living_pawn, 'sound/misc/eat.ogg', rand(30,60), TRUE)
 			qdel(target) //Actually 'eat'
 			mob.food = max(mob.food + 30, 100) 
 			return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED

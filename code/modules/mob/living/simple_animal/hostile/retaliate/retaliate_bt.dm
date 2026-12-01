@@ -1,5 +1,5 @@
 /mob/living/simple_animal/hostile/retaliate/Retaliate()
-	if(ai_root && !ai_root.planner)
+	if(ai_root && !ai_root.planner && !ai_root.converted_from)
 		bt_retaliate()
 	return ..()
 

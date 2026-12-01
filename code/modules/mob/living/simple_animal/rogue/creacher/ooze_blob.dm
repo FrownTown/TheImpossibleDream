@@ -62,7 +62,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/volf
+	bt_tree = /datum/behavior_tree/node/selector/volf_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_3
 	color = "#88ff7d"
 
@@ -93,7 +93,7 @@
 	if(prob(33))
 		gender = FEMALE
 	update_icon()
-	ai_bb_set(BB_BASIC_FOODS, food_type)
+	ai_bb_set(BB_BASIC_FOODS, typecacheof(food_type))
 
 /mob/living/simple_animal/hostile/retaliate/rogue/ooze_blob/death(gibbed)
 	..()

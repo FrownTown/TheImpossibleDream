@@ -440,9 +440,15 @@
 	approaching_target = FALSE
 	in_melee = FALSE
 	walk(src, 0)
+	if(ai_root && !ai_root.planner)
+		ai_root.obj_target = null
+		set_ai_path_to(null)
 	LoseAggro()
 
-/mob/living/simple_animal/hostile/proc/revalidate_target_on_faction_change()
+/mob/living/simple_animal/hostile/proc/revalidate_target_on_faction_change(mob/living/changed)
+	if(changed && ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET) == changed && faction_check_mob(changed))
+		ai_bb_clear(BB_BASIC_MOB_CURRENT_TARGET)
+		ai_cancel_actions()
 	if(!target || !isliving(target))
 		return
 	if(faction_check_mob(target))
@@ -450,8 +456,8 @@
 
 /mob/living/proc/notify_faction_change()
 	for(var/mob/living/simple_animal/hostile/H in orange(7, src))
-		if(H.target == src)
-			H.revalidate_target_on_faction_change()
+		if(H.target == src || H.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET) == src)
+			H.revalidate_target_on_faction_change(src)
 
 //////////////END HOSTILE MOB TARGETTING AND AGGRESSION////////////
 

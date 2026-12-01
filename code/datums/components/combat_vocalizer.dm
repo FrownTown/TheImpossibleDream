@@ -48,7 +48,7 @@
 		return
 	if(!length(aggro_lines))
 		return
-	var/mob/living/target = source.ai_controller?.blackboard[BB_BASIC_MOB_CURRENT_TARGET]
+	var/mob/living/target = source.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
 	if(!target)
 		return
 	source.say(pick(aggro_lines))

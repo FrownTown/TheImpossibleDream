@@ -73,7 +73,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/volf
+	bt_tree = /datum/behavior_tree/node/selector/volf_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_3
 
 /mob/living/simple_animal/hostile/retaliate/rogue/fox/Initialize(mapload)

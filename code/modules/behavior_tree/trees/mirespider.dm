@@ -32,9 +32,13 @@
 
 	my_nodes = list(
 		/datum/behavior_tree/node/subtree/aggro_find_target,
-		/datum/behavior_tree/node/subtree/basic_ranged_attack_subtree/mirespider_lurker,
+		/datum/behavior_tree/node/subtree/attack_obstacle_in_path,
+		/datum/behavior_tree/node/subtree/basic_melee_attack_subtree/opportunistic,
+		/datum/behavior_tree/node/subtree/basic_ranged_attack_subtree/opportunistic/mirespider_lurker,
 		/datum/behavior_tree/node/subtree/find_cocoon_target,
-		/datum/behavior_tree/node/subtree/cocoon_target
+		/datum/behavior_tree/node/subtree/cocoon_target,
+		/datum/behavior_tree/node/subtree/basic_melee_attack_subtree,
+		/datum/behavior_tree/node/subtree/simple_self_recovery,
 	)
 
 
@@ -76,10 +80,11 @@
 
 	else if (following)	// If we're following someone
 		var/mob/target = following.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
-		following.add_follower(pawn)
+		if(istype(following))
+			following.add_follower(pawn)
 
-		// If the follow target has a target, stop following
-		if (target)
+		// If the follow target has a target or is dead, stop following
+		if (target || following.stat == DEAD)
 			controller.clear_blackboard_key(BB_FOLLOW_TARGET)
 
 		// If too far from the following target, stop following
@@ -95,59 +100,51 @@
 
 
 /bt_behavior/follow_friend/mirespider
-	behavior_flags = AI_BEHAVIOR_REQUIRE_MOVEMENT | AI_BEHAVIOR_MOVE_AND_PERFORM
+	behavior_flags = AI_BEHAVIOR_REQUIRE_MOVEMENT | AI_BEHAVIOR_MOVE_AND_PERFORM | AI_BEHAVIOR_CAN_PLAN_DURING_EXECUTION
 
 
 /bt_behavior/follow_friend/mirespider/setup(datum/behavior_tree/node/parallel/root/controller, target_key)
 	. = ..()
 	var/mob/living/simple_animal/hostile/rogue/mirespider_lurker/target = controller.blackboard[target_key]
-	var/mob/living/simple_animal/hostile/rogue/mirespider_lurker/target_target = target.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
-
-	if (target_target)
+	if (QDELETED(target) || target.stat == DEAD)
 		return FALSE
 
-	if (QDELETED(target))
+	if (target.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET))
 		return FALSE
 	set_movement_target(controller, target)
 
 
 /bt_behavior/follow_friend/mirespider/perform(seconds_per_tick, datum/behavior_tree/node/parallel/root/controller, target_key)
 	var/mob/living/simple_animal/hostile/rogue/mirespider_lurker/target = controller.blackboard[target_key]
-	var/mob/living/simple_animal/hostile/rogue/mirespider_lurker/target_target = target.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
+	if (QDELETED(target) || target.stat == DEAD)
+		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
-	if (target_target)
-		return AI_BEHAVIOR_DELAY	// Stop following if the target has a target
-
-	if (QDELETED(target))
+	if (target.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET))
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
 	return AI_BEHAVIOR_DELAY
 
 
-/datum/behavior_tree/node/subtree/basic_ranged_attack_subtree/mirespider_lurker
-	ranged_attack_behavior = /bt_behavior/basic_ranged_attack
+/datum/behavior_tree/node/subtree/basic_ranged_attack_subtree/opportunistic/mirespider_lurker
 
 
-/datum/behavior_tree/node/subtree/basic_ranged_attack_subtree/mirespider_lurker/SelectBehaviors(datum/behavior_tree/node/parallel/root/controller, delta_time)
-	. = ..()
+/datum/behavior_tree/node/subtree/basic_ranged_attack_subtree/opportunistic/mirespider_lurker/SelectBehaviors(datum/behavior_tree/node/parallel/root/controller, delta_time)
 	var/atom/target = controller.blackboard[BB_BASIC_MOB_CURRENT_TARGET]
 	if(QDELETED(target))
 		return
 
 	if(isliving(target))
-		var/mob/living/carbon/L = target
-		if(L)
-			if(L.stat || L.getBruteLoss() > 500)
-				controller.set_blackboard_key(BB_BASIC_MOB_COCOON_TARGET, L)
-				controller.queue_behavior(/bt_behavior/cocoon_target, BB_BASIC_MOB_COCOON_TARGET)
-				return SUBTREE_RETURN_FINISH_PLANNING
+		var/mob/living/L = target
+		if(L.stat || L.getBruteLoss() > 500)
+			controller.set_blackboard_key(BB_BASIC_MOB_COCOON_TARGET, L)
+			controller.queue_behavior(/bt_behavior/cocoon_target, BB_BASIC_MOB_COCOON_TARGET)
+			return SUBTREE_RETURN_FINISH_PLANNING
 
 	var/mob/living/simple_animal/hostile/rogue/mirespider_lurker/lurker = controller.pawn
-	if (lurker)
+	if(istype(lurker))
 		lurker.clear_followers_if_any()
 
-	controller.queue_behavior(ranged_attack_behavior, BB_BASIC_MOB_CURRENT_TARGET, BB_TARGETTING_DATUM, BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION)
-	return SUBTREE_RETURN_FINISH_PLANNING
+	return ..()
 
 
 /bt_behavior/cocoon_target

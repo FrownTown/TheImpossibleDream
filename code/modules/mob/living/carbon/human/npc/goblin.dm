@@ -27,7 +27,8 @@ GLOBAL_LIST_INIT(goblin_pyromancer_aggro, list(
 	possible_mmb_intents = list(INTENT_SPECIAL, INTENT_JUMP, INTENT_KICK, INTENT_BITE)
 
 /mob/living/carbon/human/species/goblin/npc
-	ai_controller = /datum/ai_controller/human_npc
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc
 	dodgetime = 30
 
 /mob/living/carbon/human/species/goblin/siege //Slightly smarter varient for players in seiges, meant to last longer than the regular horde's masses + can do specials to make it worth a midround threat
@@ -41,7 +42,8 @@ GLOBAL_LIST_INIT(goblin_pyromancer_aggro, list(
 	real_name = "goblin soldier"
 
 /mob/living/carbon/human/species/goblin/npc/siege //Slightly smarter varient for sieges
-	ai_controller = /datum/ai_controller/human_npc
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc
 	setparrytime = 30 //More competent than their lobotomised counterparts and can parry
 	a_intent = INTENT_HELP
 	d_intent = INTENT_PARRY

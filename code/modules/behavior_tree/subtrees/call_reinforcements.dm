@@ -48,10 +48,8 @@
 /bt_behavior/call_reinforcements/perform(seconds_per_tick, datum/behavior_tree/node/parallel/root/controller)
 	var/mob/pawn_mob = controller.pawn
 	for(var/mob/other_mob in get_hearers_in_view(reinforcements_range, pawn_mob))
-		if(pawn_mob.faction_check_mob(target = other_mob, exact_match = FALSE) && other_mob.has_ai_brain() && !other_mob.ai_bb_get(BB_BASIC_MOB_TAMED))
-			// Add our current target to their retaliate list so that they'll attack our aggressor
-			other_mob.ai_bb_insert_lazylist(BB_BASIC_MOB_RETALIATE_LIST, controller.blackboard[BB_BASIC_MOB_CURRENT_TARGET])
-			other_mob.ai_bb_set(BB_BASIC_MOB_REINFORCEMENT_TARGET, pawn_mob)
+		if(other_mob != pawn_mob && pawn_mob.faction_check_mob(target = other_mob, exact_match = FALSE) && other_mob.has_ai_brain() && !other_mob.ai_bb_get(BB_BASIC_MOB_TAMED))
+			other_mob.ai_answer_reinforcements(pawn_mob, controller.blackboard[BB_BASIC_MOB_CURRENT_TARGET])
 
 	controller.set_blackboard_key(BB_BASIC_MOB_REINFORCEMENTS_COOLDOWN, world.time + REINFORCEMENTS_COOLDOWN)
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED

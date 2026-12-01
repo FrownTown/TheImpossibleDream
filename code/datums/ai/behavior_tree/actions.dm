@@ -42,9 +42,13 @@
 // All specific actions (like attacking, finding targets, etc.) inherit from this.
 /bt_action
 	parent_type = /datum
+	var/interruptible = TRUE
 
 /bt_action/proc/evaluate(mob/living/user, atom/target, list/blackboard)
 	return NODE_FAILURE
+
+/bt_action/proc/abort(mob/living/user, list/blackboard)
+	return
 
 /// Helper to simulate carbon NPC ClickOn with less overhead for AI
 /// Note that this is only for adjacent targets
@@ -157,5 +161,7 @@
 	if(user.stat == DEAD || world.time < user.ai_root.next_think_tick || user.incapacitated(ignore_restraints = 1))
 		return NODE_FAILURE
 	
-	user.ai_root.next_think_tick = world.time + user.ai_root.next_think_delay
+	user.ai_root.next_think_tick += user.ai_root.next_think_delay
+	if(user.ai_root.next_think_tick <= world.time)
+		user.ai_root.next_think_tick = world.time + user.ai_root.next_think_delay - ((world.time - user.ai_root.next_think_tick) % user.ai_root.next_think_delay)
 	return NODE_SUCCESS

@@ -643,7 +643,7 @@
 	return NODE_FAILURE
 
 /bt_action/use_ability
-	var/ability_key = "targeted_action"
+	var/ability_key = AIBLK_TARGETED_ACTION
 /bt_action/use_ability/evaluate(mob/living/user, mob/living/target, list/blackboard)
 	if(!user.ai_root) return NODE_FAILURE
 	var/datum/action/cooldown/ability = user.ai_root.blackboard[ability_key]

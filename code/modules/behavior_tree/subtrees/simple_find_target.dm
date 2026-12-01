@@ -15,7 +15,7 @@
 /datum/behavior_tree/node/subtree/simple_find_target/spider
 
 
-/datum/behavior_tree/node/subtree/simple_find_target/rat/SelectBehaviors(datum/behavior_tree/node/parallel/root/controller, delta_time)
+/datum/behavior_tree/node/subtree/simple_find_target/spider/SelectBehaviors(datum/behavior_tree/node/parallel/root/controller, delta_time)
 	controller.queue_behavior(/bt_behavior/find_potential_targets/spider, BB_BASIC_MOB_CURRENT_TARGET, BB_TARGETTING_DATUM, BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION)
 
 

@@ -48,6 +48,10 @@
 				controller.clear_blackboard_key(BB_HIGHEST_THREAT_MOB)
 				current_target = null
 
+			if(current_target && living_mob.ai_target_lost_from_sight(current_target))
+				controller.clear_blackboard_key(BB_HIGHEST_THREAT_MOB)
+				current_target = null
+
 			if(current_target && get_dist(living_mob, living_target) > maintain_range)
 				// Hot-pursuit grace: if we were recently shot by this exact mob, keep them as
 				// our threat regardless of melee-leash distance so we chase the sniper.

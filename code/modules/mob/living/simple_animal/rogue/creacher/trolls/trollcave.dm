@@ -10,17 +10,13 @@
 	move_base_delay = MOVEMENT_DELAY_SPD_17
 	head_butcher = /obj/item/natural/head/troll/cave
 
+
 /mob/living/simple_animal/hostile/retaliate/rogue/troll/cave/Initialize(mapload)
 	. = ..()
 	var/datum/action/cooldown/spell/telegraphed_strike/mob_ability/ground/hurled_rock/stone_throw/throwstone = new(src)
 	throwstone.Grant(src)
 	if(prob(50))
 		src.hide()
-
-/mob/living/simple_animal/hostile/retaliate/rogue/troll/cave/LoseTarget()
-	..()
-	if(stat != DEAD)
-		hide()
 
 
 /mob/living/simple_animal/hostile/retaliate/rogue/troll/cave/GiveTarget()

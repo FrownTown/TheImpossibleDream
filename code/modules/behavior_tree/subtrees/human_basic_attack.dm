@@ -334,11 +334,11 @@
 	if(next_technique && world.time < next_technique)
 		return FALSE
 
-	var/obj/item/held_weapon = pawn.get_active_held_item()
-	if(!istype(held_weapon, /obj/item/rogueweapon) || !held_weapon:special)
+	var/obj/item/rogueweapon/held_weapon = pawn.get_active_held_item()
+	if(!istype(held_weapon) || !held_weapon.special)
 		return FALSE
 
-	var/datum/special_intent/special = held_weapon:special
+	var/datum/special_intent/special = held_weapon.get_special()
 	if(special.stamcost)
 		var/cost = (special.stamcost < 1) ? (pawn.max_stamina * special.stamcost) : special.stamcost
 		if(pawn.stamina + cost > pawn.max_stamina)
@@ -440,7 +440,10 @@
 			if(wound_visible)
 				wounded += zone
 
-			var/obj/item/clothing/worn = htarget.get_best_worn_armor(zone, armor_rating)
+			// [SURREALIS-EDIT] - VRCOMBAT
+			// var/obj/item/clothing/worn = htarget.get_best_worn_armor(zone, armor_rating) // SURREALIS-EDIT - ORIGINAL
+			var/obj/item/clothing/worn = htarget.get_best_armor(zone, armor_rating)
+			// [/SURREALIS-EDIT]
 			if(!worn)
 				exposed += zone
 				continue
@@ -465,7 +468,10 @@
 			if(!part)
 				continue
 			for(var/zone in (GLOB.npc_weakpoint_subzones[part.body_zone] || list(part.body_zone)))
-				var/obj/item/clothing/fallback_armor = htarget.get_best_worn_armor(zone, armor_rating)
+				// [SURREALIS-EDIT] - VRCOMBAT
+				// var/obj/item/clothing/fallback_armor = htarget.get_best_worn_armor(zone, armor_rating) // SURREALIS-EDIT - ORIGINAL
+				var/obj/item/clothing/fallback_armor = htarget.get_best_armor(zone, armor_rating)
+				// [/SURREALIS-EDIT]
 				if(!fallback_armor)
 					continue
 				var/rating = fallback_armor.armor.getRating(armor_rating)

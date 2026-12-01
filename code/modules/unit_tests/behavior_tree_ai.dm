@@ -13,8 +13,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/selector/volf_tree
-	melee_cooldown = WOLF_ATTACK_SPEED
+	bt_tree = /datum/behavior_tree/node/selector/bt_verdant_test_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_3
 	attack_aim = MOB_AIM_LOW
 	anatomy_type = /datum/anatomy/quadruped/trash
@@ -36,6 +35,46 @@
 	dodgetime = 30
 	eat_forever = TRUE
 	attack_sound = list('sound/vo/mobs/vw/attack (1).ogg')
+/datum/behavior_tree/node/selector/bt_verdant_test_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
+	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/bt_verdant_test_wrapper
+
+/datum/behavior_tree/node/decorator/service/aggressor_manager/bt_verdant_test_wrapper
+	child = /datum/behavior_tree/node/decorator/service/health_monitor/bt_verdant_test_health
+
+/datum/behavior_tree/node/decorator/service/health_monitor/bt_verdant_test_health
+	threshold = 0.4
+	child = /datum/behavior_tree/node/decorator/service/chatter/bt_verdant_test_chatter
+
+/datum/behavior_tree/node/decorator/service/chatter/bt_verdant_test_chatter
+	child = /datum/behavior_tree/node/selector/bt_verdant_test_logic
+
+/datum/behavior_tree/node/selector/bt_verdant_test_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/observer/aggressor_reaction/reaction_wrapper,
+		/datum/behavior_tree/node/decorator/observer/self_preservation/injury_flee_wrapper,
+		/datum/behavior_tree/node/decorator/observer/path_blocked/smash_wrapper,
+		/datum/behavior_tree/node/sequence/bt_verdant_test_combat,
+		/datum/behavior_tree/node/decorator/retry/move_to_dest_retry,
+		/datum/behavior_tree/node/sequence/scavenge,
+		/datum/behavior_tree/node/sequence/corpse_scavenge,
+		/datum/behavior_tree/node/sequence/idle
+	)
+
+/datum/behavior_tree/node/sequence/bt_verdant_test_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/acquire_target,
+		/datum/behavior_tree/node/decorator/cooldown/bt_verdant_test_reinforcements,
+		/datum/behavior_tree/node/decorator/observer/target_death/bt_verdant_test_engage
+	)
+
+/datum/behavior_tree/node/decorator/cooldown/bt_verdant_test_reinforcements
+	child = /datum/behavior_tree/node/action/call_reinforcements
+	cooldown_time = 2 SECONDS
+
+/datum/behavior_tree/node/decorator/observer/target_death/bt_verdant_test_engage
+	child = /datum/behavior_tree/node/selector/engage_target
+
 /proc/bt_test_turf(datum/unit_test/test, dx, dy)
 	var/turf/origin = test.run_loc_floor_bottom_left
 	. = locate(origin.x + dx, origin.y + dy, origin.z)
@@ -64,20 +103,19 @@
 	for(var/mob_type in converted)
 		var/mob/living/simple_animal/M = allocate(mob_type, run_loc_floor_bottom_left)
 		TEST_ASSERT_NOTNULL(M.ai_root, "[mob_type] has no behavior tree")
-		TEST_ASSERT_EQUAL(M.ai_root.tree_typepath, /datum/behavior_tree/node/planner/volf, "[mob_type] runs the wrong tree")
-		TEST_ASSERT_NOTNULL(M.ai_root.planner, "[mob_type] tree is not a planner")
+		TEST_ASSERT_EQUAL(M.ai_root.tree_typepath, /datum/behavior_tree/node/selector/volf_tree, "[mob_type] runs the wrong tree")
+		TEST_ASSERT_NULL(M.ai_root.planner, "[mob_type] still runs a planner")
 		TEST_ASSERT_NULL(M.ai_controller, "[mob_type] still has an ai_controller")
-		TEST_ASSERT(M.ai_root.ai_status, "[mob_type] planner has no AI status (not started by SSai)")
+		TEST_ASSERT(SSai.active_mobs[M] || SSai.sleeping_mobs[M], "[mob_type] is not registered with SSai")
 		TEST_ASSERT(istype(M.ai_bb_get(BB_TARGETTING_DATUM), /datum/targetting_datum/basic), "[mob_type] has no targetting datum")
-		if(!ispath(mob_type, /mob/living/simple_animal/hostile/retaliate/rogue/revenant))
-			TEST_ASSERT(!M.can_have_ai && M.AIStatus == AI_OFF, "[mob_type] can still run the npcpool AI")
+		TEST_ASSERT(!M.can_have_ai && M.AIStatus == AI_OFF, "[mob_type] can still run the npcpool AI")
 	for(var/base_type in converted)
 		for(var/sub_type in subtypesof(base_type))
 			var/mob/living/simple_animal/sub_path = sub_type
-			if(initial(sub_path.ai_controller) || initial(sub_path.bt_tree) != /datum/behavior_tree/node/planner/volf)
+			if(initial(sub_path.ai_controller) || initial(sub_path.bt_tree) != /datum/behavior_tree/node/selector/volf_tree)
 				continue
 			var/mob/living/simple_animal/M = allocate(sub_type, run_loc_floor_bottom_left)
-			TEST_ASSERT(M.ai_root?.planner, "[sub_type] has no planner tree")
+			TEST_ASSERT_EQUAL(M.ai_root?.tree_typepath, /datum/behavior_tree/node/selector/volf_tree, "[sub_type] has no volf tree")
 			TEST_ASSERT_NULL(M.ai_controller, "[sub_type] still has an ai_controller")
 	for(var/mob_type in subtypesof(/mob/living))
 		var/mob/living/M = mob_type

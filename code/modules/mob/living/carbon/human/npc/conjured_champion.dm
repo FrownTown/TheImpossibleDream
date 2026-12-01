@@ -1,5 +1,6 @@
 /mob/living/carbon/human/species/human/northern/conjured_champion
-	ai_controller = /datum/ai_controller/human_npc/melee
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc/melee
 	d_intent = INTENT_PARRY
 	faction = list(FACTION_NEUTRAL)
 	ambushable = FALSE

@@ -30,6 +30,8 @@
 /datum/behavior_tree/node/subtree/retrieve_arrows/proc/_find_nearby_arrow(mob/living/carbon/human/pawn, obj/item/quiver/Q)
 	var/turf/pawn_turf = get_turf(pawn)
 	for(var/obj/item/ammo_casing/arrow in range(ARCHER_NPC_ARROW_SEARCH_RANGE, pawn_turf))
+		if(!isturf(arrow.loc))
+			continue
 		if(istype(arrow, Q.allowed_ammo_type))
 			return arrow
 	return null
@@ -57,7 +59,7 @@
 	var/mob/living/carbon/human/pawn = controller.pawn
 	var/obj/item/ammo_casing/arrow = controller.blackboard[arrow_key]
 
-	if(!arrow || QDELETED(arrow))
+	if(!arrow || QDELETED(arrow) || !isturf(arrow.loc))
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 
 	if(!pawn.CanReach(arrow))

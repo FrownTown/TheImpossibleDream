@@ -1,6 +1,3 @@
-/mob/living/simple_animal
-	var/bt_tree
-
 /mob/living/simple_animal/Initialize(mapload)
 	. = ..()
 	if(bt_tree && !ai_controller)
@@ -17,6 +14,8 @@
 	if(QDELETED(src) || !bt_tree || ai_controller || client || stat == DEAD)
 		return
 	if(ai_root)
+		if(!ai_root.planner && !SSai.active_mobs[src] && !SSai.sleeping_mobs[src])
+			SSai.Register(src)
 		return
 	init_ai_root(bt_tree)
 
@@ -28,7 +27,7 @@
 /mob/living/simple_animal/hostile/configure_ai_root()
 	if(ai_root.planner)
 		return
-	ai_root.next_attack_delay = melee_cooldown
+	ai_root.next_attack_delay = used_intent?.clickcd || CLICK_CD_MELEE
 	bt_update_move_delay()
 	RegisterSignal(src, COMSIG_MOB_MOVESPEED_UPDATED, PROC_REF(bt_update_move_delay), override = TRUE)
 
@@ -43,13 +42,13 @@
 		SSai.WakeUp(src)
 
 /mob/living/simple_animal/hostile/attacked_by(obj/item/I, mob/living/user)
-	if(ai_root && !ai_root.planner && stat == CONSCIOUS && !ai_root.target && !client && user)
+	if(ai_root && !ai_root.planner && !ai_root.converted_from && stat == CONSCIOUS && !ai_root.target && !client && user)
 		ai_root.target = user
 		add_aggressor(user)
 	return ..()
 
 /mob/living/simple_animal/hostile/bullet_act(obj/projectile/P, def_zone = BODY_ZONE_CHEST)
-	if(ai_root && !ai_root.planner && stat == CONSCIOUS && !ai_root.target && !client)
+	if(ai_root && !ai_root.planner && !ai_root.converted_from && stat == CONSCIOUS && !ai_root.target && !client)
 		if(P.firer && get_dist(src, P.firer) <= aggro_vision_range)
 			ai_root.target = P.firer
 			add_aggressor(P.firer)

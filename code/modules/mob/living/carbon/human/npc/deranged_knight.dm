@@ -10,7 +10,8 @@ GLOBAL_LIST_INIT(graggar_aggro, world.file2list("strings/rt/graggaraggrolines.tx
 GLOBAL_LIST_INIT(hedgeknight_aggro, world.file2list("strings/rt/hedgeknightaggrolines.txt"))
 
 /mob/living/carbon/human/species/human/northern/deranged_knight
-	ai_controller = /datum/ai_controller/human_npc
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc
 	d_intent = INTENT_PARRY
 	faction = list(FACTION_DUNDEAD)
 	ambushable = FALSE

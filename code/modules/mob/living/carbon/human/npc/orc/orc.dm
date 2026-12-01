@@ -19,7 +19,8 @@
 /mob/living/carbon/human/species/orc/npc
 	npc_archetype = /datum/npc_archetype/orc/savage
 	faction = list(FACTION_ORCS, FACTION_STATION)
-	ai_controller = /datum/ai_controller/human_npc
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc
 	cmode_music = FALSE
 	ambush_faction = "orcs"
 

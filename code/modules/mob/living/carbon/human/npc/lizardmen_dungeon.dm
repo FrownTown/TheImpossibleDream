@@ -3,7 +3,8 @@ GLOBAL_LIST_INIT(psyvault_aggro, world.file2list("strings/rt/psyvaultaggrolines.
 //Intended difficulty [HARD]
 /mob/living/carbon/human/species/lizardfolk/psy_vault_guard
 	race = /datum/species/lizardfolk
-	ai_controller = /datum/ai_controller/human_npc
+	ai_controller = null
+	bt_tree = /datum/behavior_tree/node/planner/human_npc
 	faction = list(FACTION_PSY_VAULT_GUARD)
 	ambushable = FALSE
 	cmode = 1
