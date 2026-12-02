@@ -7,6 +7,10 @@
 
 /datum/behavior_tree/node/parallel/root
 	var/native_path_failures = 0
+	var/turf/pending_path_goal
+	var/turf/pending_path_start
+	var/list/pending_path_result
+	var/pending_path_searching = FALSE
 	var/datum/behavior_tree/node/action/deferred_previous
 	var/native_next_climb = 0
 
@@ -25,6 +29,12 @@
 	if(converted_from)
 		RegisterSignal(owner, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(native_on_attacked), override = TRUE)
 
+/datum/behavior_tree/node/parallel/root/proc/clear_pending_path()
+	pending_path_goal = null
+	pending_path_start = null
+	pending_path_result = null
+	pending_path_searching = FALSE
+
 /datum/behavior_tree/node/parallel/root/proc/native_on_attacked(mob/living/source, atom/attacker, damage)
 	SIGNAL_HANDLER
 	blackboard[BB_LAST_HIT_TIME] = world.time
@@ -33,7 +43,7 @@
 /datum/behavior_tree/node/parallel/root/proc/native_cancel_actions()
 	abort_running()
 	if(pawn && (path || move_destination))
-		pawn.set_ai_path_to(null)
+		pawn.clear_ai_path()
 
 /datum/behavior_tree/node/parallel/root/proc/native_mirror_key(key)
 	if(key == BB_BASIC_MOB_CURRENT_TARGET && !planner)

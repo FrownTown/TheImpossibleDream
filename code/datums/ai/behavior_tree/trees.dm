@@ -35,7 +35,7 @@
 	// In either case, the movement has failed significantly.
 	if(result == NODE_FAILURE && npc.ai_root)
 		// Clear path to force repath logic elsewhere (or stop moving)
-		npc.set_ai_path_to(null)
+		npc.clear_ai_path()
 		SEND_SIGNAL(npc, COMSIG_AI_MOVEMENT_FAILED)
 		
 	return result

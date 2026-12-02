@@ -442,7 +442,7 @@
 	walk(src, 0)
 	if(ai_root && !ai_root.planner)
 		ai_root.obj_target = null
-		set_ai_path_to(null)
+		clear_ai_path()
 	LoseAggro()
 
 /mob/living/simple_animal/hostile/proc/revalidate_target_on_faction_change(mob/living/changed)

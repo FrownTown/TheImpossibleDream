@@ -135,7 +135,7 @@
 	if(get_turf(user) == next_step)
 		user.ai_root.path.Cut(1, 2)
 		if(!length(user.ai_root.path))
-			user.set_ai_path_to(null)
+			user.clear_ai_path()
 			return NODE_SUCCESS
 		next_step = user.ai_root.path[1]
 
@@ -150,7 +150,7 @@
 			return NODE_FAILURE
 	else
 		// Path is invalid, clear it
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 		SEND_SIGNAL(user, COMSIG_AI_MOVEMENT_FAILED)
 		return NODE_FAILURE
 

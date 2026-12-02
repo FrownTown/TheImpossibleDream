@@ -535,7 +535,7 @@
 	if((world.time - stuck_since) > stuck_limit)
 		// Stuck! Force repath.
 		if(npc.ai_root) // Just in case, but should never happen
-			npc.set_ai_path_to(null)
+			npc.clear_ai_path()
 		
 		// Reset timer to give the new path a chance
 		stuck_since = 0 

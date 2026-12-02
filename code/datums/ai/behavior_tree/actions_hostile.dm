@@ -38,12 +38,12 @@
 	if(current_turf == next_step)
 		root.path.Cut(1, 2)
 		if(!length(root.path))
-			user.set_ai_path_to(null)
+			user.clear_ai_path()
 			return NODE_SUCCESS
 		next_step = root.path[1]
 	root.native_advance_movement_cooldown()
 	if(get_dist(user, next_step) > 1)
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 		native_step_failed(user, root)
 		return NODE_FAILURE
 	if(step(user, get_dir(user, next_step)))
@@ -248,9 +248,9 @@
 		return NODE_SUCCESS
 	if(blackboard[BB_NATIVE_SWING_AT])
 		return NODE_RUNNING
-	if(user.CanReach(current_target) && get_dist(user, current_target) <= 1)
+	if(get_dist(user, current_target) <= 1 && user.CanReach(current_target))
 		if(root.path || root.move_destination)
-			user.set_ai_path_to(null)
+			user.clear_ai_path()
 		if(user.doing || (blackboard[BB_NATIVE_MELEE_READY_AT] || 0) > world.time)
 			return NODE_RUNNING
 		return begin_swing(user, root, current_target, blackboard)
@@ -333,7 +333,7 @@
 	if(!blackboard[BB_HIGHEST_THREAT_MOB])
 		root.clear_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET)
 	if(root.path || root.move_destination)
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 
 /bt_action/native_fleeing/evaluate(mob/living/user, atom/target, list/blackboard)
 	if(blackboard[BB_NATIVE_TARGET_UNPLANNED])
@@ -397,7 +397,7 @@
 	if(!blackboard[BB_NATIVE_FLEE_TO])
 		return
 	blackboard -= BB_NATIVE_FLEE_TO
-	user.set_ai_path_to(null)
+	user.clear_ai_path()
 
 /bt_action/native_call_reinforcements
 	var/reinforcements_range = 12
@@ -495,6 +495,8 @@
 	var/set_key
 	var/search_range = 9
 	var/field_range = 7
+	var/watches_corpses = FALSE
+	var/watches_food = FALSE
 
 /bt_action/native_find/evaluate(mob/living/user, atom/target, list/blackboard)
 	if(!wants_search(user, blackboard))
@@ -506,7 +508,7 @@
 		found_atom(user, found, blackboard)
 		return NODE_SUCCESS
 	if(!blackboard[BB_NATIVE_SEARCH_FIELD(type)])
-		blackboard[BB_NATIVE_SEARCH_FIELD(type)] = new /datum/proximity_monitor/advanced/native_find_tracking(user, max(field_range, ROUND_UP(max(getviewsize(world.view)) / 2)), TRUE, src, user.ai_root)
+		blackboard[BB_NATIVE_SEARCH_FIELD(type)] = new /datum/native_find_watch(user, max(field_range, ROUND_UP(max(getviewsize(world.view)) / 2)), src, user.ai_root)
 	blackboard[BB_NATIVE_SEARCH_READY_AT(type)] = world.time + (blackboard[BB_NATIVE_SEARCH_FIELD(type)] ? 60 SECONDS : 2 SECONDS)
 	return NODE_SUCCESS
 
@@ -551,6 +553,7 @@
 /bt_action/native_find/dead_bodies
 	set_key = BB_BASIC_MOB_CORPSE_TARGET
 	field_range = 10
+	watches_corpses = TRUE
 
 /bt_action/native_find/dead_bodies/wants_search(mob/living/user, list/blackboard)
 	if(istype(user, /mob/living/simple_animal/hostile/retaliate/rogue))
@@ -581,6 +584,7 @@
 /bt_action/native_find/food
 	set_key = BB_BASIC_MOB_FOOD_TARGET
 	field_range = 8
+	watches_food = TRUE
 
 /bt_action/native_find/food/search(mob/living/user, list/blackboard)
 	var/list/foods = blackboard[BB_BASIC_FOODS]
@@ -594,36 +598,235 @@
 	var/list/foods = blackboard[BB_BASIC_FOODS]
 	return checking != user && length(foods) && is_type_in_typecache(checking, foods)
 
-/datum/proximity_monitor/advanced/native_find_tracking
+GLOBAL_REAL_VAR(native_find_corpse_watches) = 0
+GLOBAL_REAL_VAR(list/native_find_food_types) = list()
+GLOBAL_REAL_VAR(list/native_find_watches_by_z) = list()
+GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
+
+#define NATIVE_FIND_CHUNK 8
+
+// Watches share listeners per 8x8 chunk, so a volf touches signals only when it crosses a chunk edge and overlapping volves get one dispatch per entry.
+/datum/native_find_turfs
+	var/list/chunk_refs = list()
+
+/datum/native_find_turfs/proc/chunk_index(chunk_x, chunk_y, chunk_z)
+	var/per_row = CEILING(world.maxx / NATIVE_FIND_CHUNK, 1)
+	var/per_level = per_row * CEILING(world.maxy / NATIVE_FIND_CHUNK, 1)
+	return (chunk_z - 1) * per_level + chunk_y * per_row + chunk_x + 1
+
+/datum/native_find_turfs/proc/retain(chunk_x, chunk_y, chunk_z)
+	var/index = chunk_index(chunk_x, chunk_y, chunk_z)
+	if(length(chunk_refs) < index)
+		chunk_refs.len = index
+	chunk_refs[index] += 1
+	if(chunk_refs[index] == 1)
+		for(var/turf/covered as anything in chunk_turfs(chunk_x, chunk_y, chunk_z))
+			RegisterSignal(covered, COMSIG_ATOM_ENTERED, PROC_REF(on_entered))
+
+/datum/native_find_turfs/proc/release(chunk_x, chunk_y, chunk_z)
+	var/index = chunk_index(chunk_x, chunk_y, chunk_z)
+	chunk_refs[index] -= 1
+	if(chunk_refs[index] <= 0)
+		chunk_refs[index] = null
+		for(var/turf/covered as anything in chunk_turfs(chunk_x, chunk_y, chunk_z))
+			UnregisterSignal(covered, COMSIG_ATOM_ENTERED)
+
+/datum/native_find_turfs/proc/chunk_turfs(chunk_x, chunk_y, chunk_z)
+	var/low_x = chunk_x * NATIVE_FIND_CHUNK + 1
+	var/low_y = chunk_y * NATIVE_FIND_CHUNK + 1
+	return block(locate(low_x, low_y, chunk_z), locate(min(world.maxx, low_x + NATIVE_FIND_CHUNK - 1), min(world.maxy, low_y + NATIVE_FIND_CHUNK - 1), chunk_z))
+
+/datum/native_find_turfs/proc/retained_count()
+	var/count = 0
+	for(var/refs in chunk_refs)
+		if(refs)
+			count++
+	return count
+
+/datum/native_find_turfs/proc/on_entered(turf/source, atom/movable/arrived, atom/old_loc)
+	SIGNAL_HANDLER
+	native_find_entered(source, arrived)
+
+/proc/native_find_entered(turf/location, atom/movable/arrived)
+	if(!native_find_food_types[arrived.type])
+		if(!native_find_corpse_watches || !isliving(arrived))
+			return
+		var/mob/living/arrived_mob = arrived
+		if(arrived_mob.stat < DEAD)
+			return
+	if(length(native_find_watches_by_z) < location.z)
+		return
+	var/list/watches = native_find_watches_by_z[location.z]
+	if(!length(watches))
+		return
+	for(var/datum/native_find_watch/watch as anything in watches.Copy())
+		if(!QDELETED(watch))
+			watch.on_entered(location, arrived)
+
+/datum/native_find_watch
 	var/bt_action/native_find/finder
 	var/datum/behavior_tree/node/parallel/root/target_root
+	var/mob/living/host
+	var/range
+	var/center_x = 0
+	var/center_y = 0
+	var/center_z = 0
+	var/chunk_low_x = 0
+	var/chunk_low_y = 0
+	var/chunk_high_x = -1
+	var/chunk_high_y = -1
+	var/chunk_z = 0
+	var/inner_valid = FALSE
+	var/counts_corpses = FALSE
+	var/list/counted_foods
 
-/datum/proximity_monitor/advanced/native_find_tracking/New(atom/center, range, ignore_if_not_on_turf, bt_action/native_find/new_finder, datum/behavior_tree/node/parallel/root/new_root)
+/datum/native_find_watch/New(mob/living/new_host, new_range, bt_action/native_find/new_finder, datum/behavior_tree/node/parallel/root/new_root)
+	. = ..()
+	host = new_host
+	range = new_range
 	finder = new_finder
 	target_root = new_root
-	. = ..()
+	if(finder.watches_corpses)
+		counts_corpses = TRUE
+		native_find_corpse_watches++
+	if(finder.watches_food)
+		count_foods(target_root?.blackboard?[BB_BASIC_FOODS])
+		RegisterSignal(host, COMSIG_AI_BLACKBOARD_KEY_SET(BB_BASIC_FOODS), PROC_REF(on_foods_set))
+	RegisterSignal(host, COMSIG_MOVABLE_MOVED, PROC_REF(on_host_moved))
+	RegisterSignal(host, COMSIG_PARENT_QDELETING, PROC_REF(on_host_deleted))
+	if(isturf(host.loc))
+		join_z(host.loc)
+		move_coverage(host.loc)
 
-/datum/proximity_monitor/advanced/native_find_tracking/setup_field_turf(turf/target)
-	. = ..()
-	if(finder && target_root)
-		finder.field_turf_found(target, target_root)
-
-/datum/proximity_monitor/advanced/native_find_tracking/field_edge_crossed(atom/movable/movable, turf/location, direction)
-	. = ..()
-	if(finder && target_root)
-		finder.field_atom_found(movable, target_root)
-
-/datum/proximity_monitor/advanced/native_find_tracking/field_turf_crossed(atom/movable/movable, turf/location)
-	. = ..()
-	if(finder && target_root)
-		finder.field_atom_found(movable, target_root)
-
-/datum/proximity_monitor/advanced/native_find_tracking/Destroy()
+/datum/native_find_watch/Destroy()
+	if(center_z)
+		leave_z()
+	move_coverage(null)
+	if(counts_corpses)
+		native_find_corpse_watches--
+	uncount_foods()
 	if(target_root?.blackboard && finder)
 		target_root.blackboard -= BB_NATIVE_SEARCH_FIELD(finder.type)
 	finder = null
 	target_root = null
+	host = null
 	return ..()
+
+/datum/native_find_watch/proc/on_host_deleted(datum/source)
+	SIGNAL_HANDLER
+	qdel(src)
+
+/datum/native_find_watch/proc/count_foods(list/foods)
+	if(!length(foods))
+		return
+	counted_foods = foods.Copy()
+	for(var/food_type in counted_foods)
+		native_find_food_types[food_type] += 1
+
+/datum/native_find_watch/proc/uncount_foods()
+	for(var/food_type in counted_foods)
+		native_find_food_types[food_type] -= 1
+		if(native_find_food_types[food_type] <= 0)
+			native_find_food_types -= food_type
+	counted_foods = null
+
+/datum/native_find_watch/proc/on_foods_set(datum/source, key)
+	SIGNAL_HANDLER
+	uncount_foods()
+	count_foods(target_root?.blackboard?[BB_BASIC_FOODS])
+
+/datum/native_find_watch/proc/join_z(turf/center)
+	center_x = center.x
+	center_y = center.y
+	center_z = center.z
+	if(length(native_find_watches_by_z) < center_z)
+		native_find_watches_by_z.len = center_z
+	if(!native_find_watches_by_z[center_z])
+		native_find_watches_by_z[center_z] = list()
+	var/list/watches = native_find_watches_by_z[center_z]
+	watches += src
+
+/datum/native_find_watch/proc/leave_z()
+	var/list/watches = native_find_watches_by_z[center_z]
+	watches -= src
+	center_z = 0
+
+/datum/native_find_watch/proc/on_entered(turf/location, atom/movable/arrived)
+	if(!center_z || location.z != center_z || abs(location.x - center_x) > range || abs(location.y - center_y) > range)
+		return
+	finder.field_atom_found(arrived, target_root)
+
+// The first step after the watch starts or after the host was off a turf rescans the whole inner square, as the proximity field it replaces did.
+/datum/native_find_watch/proc/on_host_moved(atom/movable/source, atom/old_loc)
+	SIGNAL_HANDLER
+	var/turf/now = host.loc
+	if(!isturf(now))
+		if(center_z)
+			leave_z()
+		move_coverage(null)
+		inner_valid = FALSE
+		return
+	move_coverage(now)
+	var/old_x = center_x
+	var/old_y = center_y
+	var/partial = inner_valid && center_z == now.z
+	if(center_z != now.z)
+		if(center_z)
+			leave_z()
+		join_z(now)
+	else
+		center_x = now.x
+		center_y = now.y
+	inner_valid = TRUE
+	var/inner = range - 1
+	var/min_x = max(1, center_x - inner)
+	var/max_x = min(world.maxx, center_x + inner)
+	var/min_y = max(1, center_y - inner)
+	var/max_y = min(world.maxy, center_y + inner)
+	for(var/scan_x in min_x to max_x)
+		if(partial && abs(scan_x - old_x) <= inner)
+			if(!scan_column(scan_x, min_y, min(max_y, old_y - inner - 1)) || !scan_column(scan_x, max(min_y, old_y + inner + 1), max_y))
+				return
+		else if(!scan_column(scan_x, min_y, max_y))
+			return
+
+/datum/native_find_watch/proc/move_coverage(turf/center)
+	var/new_low_x = 0
+	var/new_low_y = 0
+	var/new_high_x = -1
+	var/new_high_y = -1
+	var/new_z = 0
+	if(center)
+		new_low_x = round((max(1, center.x - range) - 1) / NATIVE_FIND_CHUNK)
+		new_low_y = round((max(1, center.y - range) - 1) / NATIVE_FIND_CHUNK)
+		new_high_x = round((min(world.maxx, center.x + range) - 1) / NATIVE_FIND_CHUNK)
+		new_high_y = round((min(world.maxy, center.y + range) - 1) / NATIVE_FIND_CHUNK)
+		new_z = center.z
+	if(new_z == chunk_z && new_low_x == chunk_low_x && new_low_y == chunk_low_y && new_high_x == chunk_high_x && new_high_y == chunk_high_y)
+		return
+	var/datum/native_find_turfs/turfs = GLOB.native_find_turfs
+	if(chunk_z)
+		for(var/old_x in chunk_low_x to chunk_high_x)
+			for(var/old_y in chunk_low_y to chunk_high_y)
+				if(new_z != chunk_z || old_x < new_low_x || old_x > new_high_x || old_y < new_low_y || old_y > new_high_y)
+					turfs.release(old_x, old_y, chunk_z)
+	if(new_z)
+		for(var/added_x in new_low_x to new_high_x)
+			for(var/added_y in new_low_y to new_high_y)
+				if(new_z != chunk_z || added_x < chunk_low_x || added_x > chunk_high_x || added_y < chunk_low_y || added_y > chunk_high_y)
+					turfs.retain(added_x, added_y, new_z)
+	chunk_low_x = new_low_x
+	chunk_low_y = new_low_y
+	chunk_high_x = new_high_x
+	chunk_high_y = new_high_y
+	chunk_z = new_z
+
+/datum/native_find_watch/proc/scan_column(scan_x, from_y, to_y)
+	for(var/scan_y in from_y to to_y)
+		finder.field_turf_found(locate(scan_x, scan_y, center_z), target_root)
+		if(QDELETED(src))
+			return FALSE
+	return TRUE
 
 /bt_action/native_corpse_ready/evaluate(mob/living/user, atom/target, list/blackboard)
 	var/atom/corpse = blackboard[BB_BASIC_MOB_CORPSE_TARGET]
@@ -658,12 +861,12 @@
 		abort(user, blackboard)
 		return NODE_FAILURE
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
-	if(!user.CanReach(food) || get_dist(user, food) > 1)
+	if(get_dist(user, food) > 1 || !user.CanReach(food))
 		if(root.move_destination != food || !length(root.path))
 			user.set_ai_path_to(food)
 		return NODE_RUNNING
 	if(root.path || root.move_destination)
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 	if((blackboard[BB_NATIVE_EAT_READY_AT] || 0) > world.time)
 		return NODE_RUNNING
 	return start_eating(user, food, blackboard)
@@ -683,7 +886,7 @@
 	user.ai_root?.clear_blackboard_key(target_key)
 	blackboard -= BB_NATIVE_EAT_RESULT
 	if(user.ai_root?.path || user.ai_root?.move_destination)
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 
 /bt_action/native_eat/dead_body
 	target_key = BB_BASIC_MOB_CORPSE_TARGET
@@ -800,7 +1003,7 @@
 	if(clear_target)
 		user.ai_root?.clear_blackboard_key(location_key)
 	if(user.ai_root?.path || user.ai_root?.move_destination)
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 
 /bt_action/native_travel/and_clear_target
 	clear_target = TRUE
@@ -1001,6 +1204,7 @@
 	)
 
 #undef NATIVE_MAX_PATH_FAILURES
+#undef NATIVE_FIND_CHUNK
 #undef NATIVE_CLIMB_INTERVAL
 #undef NATIVE_DEADITE_MIGRATION_PATH
 #undef NATIVE_DEADITE_MIGRATION_TARGET

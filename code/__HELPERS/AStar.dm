@@ -63,13 +63,19 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 
 //wrapper that returns an empty list if A* failed to find a path
 /proc/get_path_to(caller, end, dist, maxnodes, maxnodedepth = 30, mintargetdist, adjacent = TYPE_PROC_REF(/turf, reachableTurftest), id=null, turf/exclude=null, allow_multiz = TRUE)
+	var/requested_at = world.time
 	var/l = SSpathfinder.mobs.getfree(caller)
 	while(!l)
 		stoplag(3)
 		l = SSpathfinder.mobs.getfree(caller)
+	var/token = SSpathfinder.mobs.slot_token(l)
+	// The caller or goal can leave the map while getting a pathfinder slot sleeps.
+	if(world.time != requested_at && (!get_turf(caller) || !get_turf(end)))
+		SSpathfinder.mobs.found(l, token)
+		return list()
 	var/list/path = AStar(caller, end, dist, maxnodes, maxnodedepth, mintargetdist, adjacent,id, exclude)
 
-	SSpathfinder.mobs.found(l)
+	SSpathfinder.mobs.found(l, token)
 	if(!path)
 		path = list()
 	return path
@@ -79,8 +85,9 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 	while(!l)
 		stoplag(3)
 		l = SSpathfinder.circuits.getfree(caller)
+	var/token = SSpathfinder.circuits.slot_token(l)
 	var/list/path = AStar(caller, end, dist, maxnodes, maxnodedepth, mintargetdist, adjacent, id, exclude, allow_multiz)
-	SSpathfinder.circuits.found(l)
+	SSpathfinder.circuits.found(l, token)
 	if(!path)
 		path = list()
 	return path

@@ -304,7 +304,7 @@
 
 	var/distcheck = isturf(destination) ? 0 : 1
 	if(get_dist(user, destination) <= distcheck || get_turf(user) == get_turf(destination))
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 		return NODE_SUCCESS
 
 	if(length(user.ai_root.path))
@@ -579,11 +579,11 @@
 	if(!target) return NODE_FAILURE
 	var/escaped = QDELETED(target) || !can_see(user, target, run_distance)
 	if(escaped)
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 		return NODE_SUCCESS
 	if(until_destination && user.ai_root && user.ai_root.move_destination)
 		if(get_dist(user, user.ai_root.move_destination) <= 1)
-			user.set_ai_path_to(null)
+			user.clear_ai_path()
 			return NODE_SUCCESS
 		return NODE_RUNNING
 	var/turf/best_dest = get_ranged_target_turf(user, get_dir(target, user), run_distance)
@@ -613,7 +613,7 @@
 	if(SA.health >= SA.maxHealth * stop_health_fraction || world.time >= flee_until)
 		blackboard -= AIBLK_FLEE_UNTIL
 		blackboard -= AIBLK_FLEE_FROM
-		user.set_ai_path_to(null)
+		user.clear_ai_path()
 		return NODE_SUCCESS
 
 	var/turf/away_from = blackboard[AIBLK_FLEE_FROM]
@@ -769,7 +769,7 @@
 	if(travel)
 		if(get_dist(user, travel) <= 1)
 			user.ai_root.blackboard -= AIBLK_MINION_TRAVEL_DEST
-			user.set_ai_path_to(null)
+			user.clear_ai_path()
 			return NODE_SUCCESS
 		user.ai_root.move_destination = travel
 		if(user.set_ai_path_to(travel)) return NODE_RUNNING

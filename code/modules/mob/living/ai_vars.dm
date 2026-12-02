@@ -65,7 +65,19 @@
 	return (ai_root.move_node.evaluate(src, ai_root.target, ai_root.blackboard) == NODE_SUCCESS)
 */
 
+/mob/living/proc/clear_ai_path()
+	if(!ai_root || !get_turf(src) || IsKnockdown() || IsParalyzed())
+		return FALSE
+	SSai.WakeUp(src)
+	if(ai_root.move_destination)
+		SSai.unclaim_turf(get_turf(ai_root.move_destination), src)
+	ai_root.path = null
+	ai_root.move_destination = null
+	return FALSE
+
 /mob/living/proc/set_ai_path_to(atom/destination)
+	if(!destination)
+		return clear_ai_path()
 	if(!ai_root)
 		return FALSE
 
@@ -78,14 +90,6 @@
 		return FALSE
 
 	SSai.WakeUp(src) // Assume if we got this called on us, we want to actually do it.
-
-	if(!destination)
-		// Unclaim old destination
-		if(ai_root.move_destination)
-			SSai.unclaim_turf(get_turf(ai_root.move_destination), src)
-		ai_root.path = null
-		ai_root.move_destination = null
-		return FALSE
 
 	// Check if we recently failed to path to this destination (EARLY CHECK to avoid expensive operations)
 	// Only apply cooldown for static destinations (turfs/objects), not moving targets (mobs)
@@ -185,6 +189,10 @@
 			ai_root.blackboard -= AIBLK_FAILED_PATH_DEST
 			ai_root.blackboard -= AIBLK_FAILED_PATH_TIME
 		return TRUE
+	else if(ai_root.pending_path_searching)
+		ai_root.move_destination = null
+		ai_root.path = null
+		return FALSE
 	else
 		// Path failed - remember this failure to prevent spam repathing
 		if(ai_root.blackboard)
@@ -233,10 +241,48 @@
 	if(start_turf.z != dest_turf.z)
 		return null
 	SSai.path_searches++
-	var/list/found = bt_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE)
+	if(ai_root?.sync_dispatch)
+		return bt_find_path_without_sleeping(start_turf, dest_turf, stop_short)
+	return bt_same_z_path(bt_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE), start_turf)
+
+/mob/living/proc/bt_same_z_path(list/found, turf/start_turf)
 	if(!length(found))
 		return null
 	for(var/turf/step as anything in found)
 		if(step.z != start_turf.z)
 			return null
 	return found
+
+/mob/living/proc/bt_find_path_without_sleeping(turf/start_turf, turf/dest_turf, stop_short)
+	var/datum/behavior_tree/node/parallel/root/root = ai_root
+	if(root.pending_path_goal == dest_turf && root.pending_path_start == start_turf)
+		if(root.pending_path_searching)
+			return null
+		var/list/ready = root.pending_path_result
+		root.clear_pending_path()
+		return bt_same_z_path(ready, start_turf)
+	var/list/native = nav_native_path(src, dest_turf, BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, null)
+	if(islist(native))
+		SSnav.paths_served++
+		return bt_same_z_path(native, start_turf)
+	if(SSnav?.native_paths)
+		SSnav.paths_fallback++
+	if(root.pending_path_searching)
+		return null
+	root.pending_path_goal = dest_turf
+	root.pending_path_start = start_turf
+	root.pending_path_searching = TRUE
+	root.pending_path_result = null
+	INVOKE_ASYNC(src, PROC_REF(bt_search_path_detached), root, start_turf, dest_turf, stop_short)
+	if(root.pending_path_searching)
+		return null
+	var/list/finished = root.pending_path_result
+	root.clear_pending_path()
+	return bt_same_z_path(finished, start_turf)
+
+/mob/living/proc/bt_search_path_detached(datum/behavior_tree/node/parallel/root/root, turf/start_turf, turf/dest_turf, stop_short)
+	var/list/found = get_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE)
+	if(QDELETED(src) || ai_root != root || !root.pending_path_searching)
+		return
+	root.pending_path_result = found
+	root.pending_path_searching = FALSE

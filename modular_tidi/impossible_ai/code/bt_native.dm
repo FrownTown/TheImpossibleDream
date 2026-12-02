@@ -318,7 +318,7 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 					blackboard -= BB_NATIVE_TARGET_UNPLANNED
 					return
 				if(BT_VM_INTENT_CLEAR_PATH)
-					npc.set_ai_path_to(null)
+					npc.clear_ai_path()
 				if(BT_VM_INTENT_CLEAR_TARGET)
 					target = null
 				if(BT_VM_INTENT_ACTION)
@@ -380,7 +380,7 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 					root.bt_vm_forget()
 					root.finish_main_pass(root.deferred_previous)
 				if(BT_VM_INTENT_CLEAR_PATH)
-					owner.set_ai_path_to(null)
+					owner.clear_ai_path()
 				if(BT_VM_INTENT_CLEAR_TARGET)
 					root.target = null
 				if(BT_VM_INTENT_ACTION)

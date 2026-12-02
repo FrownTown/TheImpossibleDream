@@ -76,7 +76,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 	if(!M.ai_root)
 		return
 	if(M.ai_root.move_destination)
-		M.set_ai_path_to(null)
+		M.clear_ai_path()
 	QDEL_NULL(M.ai_root)
 
 /datum/controller/subsystem/processing/ai/proc/WakeUp(mob/living/M, forced = FALSE)
@@ -121,7 +121,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 			continue
 
 		// Check if enough time has passed for the mob to think/move again.
-		if(current_time >= M.ai_root.next_think_tick || current_time >= M.ai_root.next_move_tick || M.ai_root.running_node)
+		if(current_time >= M.ai_root.next_think_tick || M.ai_root.running_node || (length(M.ai_root.path) && current_time >= M.ai_root.next_move_tick))
 			if(M.ai_root.converted_from)
 				if(!M.ai_root.running_node && M.ai_root.should_idle())
 					M.ai_root.set_ai_status(AI_STATUS_IDLE)
