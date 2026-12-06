@@ -25,6 +25,7 @@
 	var/notice_time = 0
 	var/noticed = FALSE
 	var/last_alive_tick = 0
+	var/throb_until = 0
 
 /datum/wound/infection/can_stack_with(datum/wound/other)
 	return !istype(other, /datum/wound/infection)
@@ -73,13 +74,14 @@
 
 /datum/wound/infection/proc/refresh_harm()
 	var/harmless = is_harmless()
-	woundpain = harmless ? 0 : stage_pain()
+	woundpain = harmless ? 0 : stage_pain() + (world.time < throb_until ? INFECTION_THROB_PAIN : 0)
 	disabling = !harmless && infection_stage >= INFECTION_STAGE_SKELETAL
 
 /datum/wound/infection/on_life()
 	. = ..()
 	if(!owner || !bodypart_owner)
 		return
+	try_throb()
 	refresh_harm()
 	if(owner.stat == DEAD)
 		return
@@ -92,6 +94,19 @@
 	apply_stage_effects()
 
 /// Advances the infection on its own timer; a tick gap longer than pause_gap stops the clock for that gap. Returns TRUE on a stage change.
+/datum/wound/infection/proc/try_throb()
+	if(infection_stage >= INFECTION_STAGE_SKELETAL || world.time < throb_until || is_harmless())
+		return
+	if(!prob(INFECTION_THROB_CHANCE))
+		return
+	throb_until = world.time + rand(INFECTION_THROB_MIN_TIME, INFECTION_THROB_MAX_TIME)
+	to_chat(owner, span_warning("My [bodypart_owner.name] throbs with pain!"))
+
+/datum/wound/infection/get_check_name(mob/user)
+	if(bodypart_owner?.bandage && !isobserver(user))
+		return null
+	return ..()
+
 /datum/wound/infection/proc/tick_clock(pause_gap)
 	var/paused_for = world.time - last_alive_tick
 	last_alive_tick = world.time
@@ -157,6 +172,7 @@
 				to_chat(owner, span_userdanger("The flesh on my [bodypart_owner.name] has completely rotted away!"))
 				owner.visible_message(span_danger("[owner]'s [bodypart_owner.name] turns to bare bone!"))
 			bodypart_owner.skeletonize(!is_harmless() && (bodypart_owner.body_zone in GLOB.vital_body_zones))
+	can_cauterize = infection_stage < INFECTION_STAGE_NECROTIC
 	refresh_harm()
 
 /datum/wound/infection/proc/apply_stage_effects()
@@ -254,6 +270,9 @@
 		return FALSE
 	if(!user)
 		user = owner
+	if(infection_stage >= INFECTION_STAGE_NECROTIC)
+		to_chat(user, span_warning("The rot in [user == owner ? "my" : "[owner]'s"] [bodypart_owner.name] runs too deep to burn out. The flesh must be cut away."))
+		return FALSE
 	if(surgical)
 		to_chat(owner, span_notice("The surgical cautery burns away the infected tissue!"))
 		user.visible_message(span_danger("[user] cauterizes the infected tissue on [user == owner ? owner.p_their() : "[owner]'s"] [bodypart_owner.name]!"))
