@@ -62,7 +62,7 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 	return b.f - a.f
 
 //wrapper that returns an empty list if A* failed to find a path
-/proc/get_path_to(caller, end, dist, maxnodes, maxnodedepth = 30, mintargetdist, adjacent = TYPE_PROC_REF(/turf, reachableTurftest), id=null, turf/exclude=null, allow_multiz = TRUE)
+/proc/get_path_to(caller, end, dist, maxnodes, maxnodedepth = 30, mintargetdist, adjacent = TYPE_PROC_REF(/turf, reachableTurftest), id=null, turf/exclude=null, allow_multiz = TRUE, mob/living/claimant = null, list/turf/avoid_turfs = null)
 	var/requested_at = world.time
 	var/l = SSpathfinder.mobs.getfree(caller)
 	while(!l)
@@ -73,7 +73,7 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 	if(world.time != requested_at && (!get_turf(caller) || !get_turf(end)))
 		SSpathfinder.mobs.found(l, token)
 		return list()
-	var/list/path = AStar(caller, end, dist, maxnodes, maxnodedepth, mintargetdist, adjacent,id, exclude)
+	var/list/path = AStar(caller, end, dist, maxnodes, maxnodedepth, mintargetdist, adjacent,id, exclude, TRUE, claimant, avoid_turfs)
 
 	SSpathfinder.mobs.found(l, token)
 	if(!path)
@@ -92,7 +92,8 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 		path = list()
 	return path
 
-/proc/AStar(caller, _end, dist, maxnodes, maxnodedepth = 30, mintargetdist, adjacent = TYPE_PROC_REF(/turf, reachableTurftest), id=null, turf/exclude=null, allow_multiz = TRUE)
+/// With a claimant (AI pathing) the search also skips avoid_turfs and the target's own tile, and stops at the first tile in reach no other mob has claimed, the same rules as the Rust nav.
+/proc/AStar(caller, _end, dist, maxnodes, maxnodedepth = 30, mintargetdist, adjacent = TYPE_PROC_REF(/turf, reachableTurftest), id=null, turf/exclude=null, allow_multiz = TRUE, mob/living/claimant = null, list/turf/avoid_turfs = null)
 	//sanitation
 	var/turf/end = get_turf(_end)
 	var/turf/start = get_turf(caller)
@@ -114,6 +115,7 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 	var/datum/path_minheap/open = new /datum/path_minheap() //the open list
 	var/list/openc = new() //open list for node check
 	var/list/path = null //the returned path, if any
+	var/datum/PathNode/claimed_fallback = null //first in-reach node another mob claimed, used if no unclaimed one turns up
 	//initialization
 	var/const/ALL_DIRS = NORTH|SOUTH|EAST|WEST
 	var/datum/PathNode/cur = new /datum/PathNode(start,null,0,call(start,dist)(end, caller),0,ALL_DIRS,1)//current processed turf
@@ -129,6 +131,13 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 			// I lied, this one is also hardcoded; we don't want to use the heuristic for our termination condition,
 			// only the actual distance.
 			closeenough = cur.source.Distance_cardinal_3d(end, caller) <= mintargetdist
+			if(closeenough && claimant && SSai.turf_claimed_by(cur.source, claimant))
+				closeenough = FALSE
+				if(!claimed_fallback)
+					claimed_fallback = cur
+		if(claimed_fallback && cur.nodes_traversed > claimed_fallback.nodes_traversed + 4)
+			cur = claimed_fallback
+			closeenough = TRUE
 
 		//found the target turf (or close enough), let's create the path to it
 		if(cur.source == end || closeenough)
@@ -152,6 +161,9 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 			var/obj/structure/stairs/source_stairs = locate(/obj/structure/stairs) in cur.source
 			if(source_stairs)
 				T = source_stairs.get_transit_destination(dir_to_check)
+			// AI pathing stops beside its target rather than on it, and goes around standing mobs.
+			if(claimant && ((mintargetdist && T == end) || (T in avoid_turfs)))
+				continue
 			if(T != exclude)
 				var/datum/PathNode/CN = openc[T]	//current checking turf
 				var/reverse = GLOB.reverse_dir[dir_to_check]
@@ -171,6 +183,12 @@ Also added 'exclude' turf to avoid travelling over; defaults to null
 						openc[T] = CN
 		cur.bf = 0
 		CHECK_TICK
+	if(!path && claimed_fallback && caller)
+		cur = claimed_fallback
+		path = list(cur.source)
+		while(cur.prevNode)
+			cur = cur.prevNode
+			path.Add(cur.source)
 	//reverse the path to get it from start to finish
 	if(path)
 		var/path_len = length(path)

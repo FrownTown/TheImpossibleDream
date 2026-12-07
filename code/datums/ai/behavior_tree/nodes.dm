@@ -78,6 +78,8 @@
 	var/list/goap_actions_cache
 */
 /mob/living/proc/init_ai_root(typepath)
+	if(GLOB.bt_human_native && GLOB.bt_human_native_trees[typepath])
+		typepath = GLOB.bt_human_native_trees[typepath]
 	if(ai_root)
 		if(ai_root.tree_typepath == typepath)
 			return

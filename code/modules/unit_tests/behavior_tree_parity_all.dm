@@ -7,6 +7,9 @@
 #ifndef BT_ARENA_RUNS
 #define BT_ARENA_RUNS 6
 #endif
+#ifndef BT_ARENA_RECHECK_RUNS
+#define BT_ARENA_RECHECK_RUNS 18
+#endif
 #define BT_ARENA_Z 3.3
 
 /datum/bt_arena_counter
@@ -40,6 +43,21 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 
 /bt_action/native_melee/circler
 	bt_parity_behavior = /datum/ai_behavior/basic_melee_attack/circler
+
+/bt_action/native_melee/human
+	bt_parity_behavior = /datum/ai_behavior/basic_melee_attack/human_npc
+
+/bt_action/native_melee/human/begin_swing(mob/living/carbon/human/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
+	bt_parity_count_behavior(user, bt_parity_behavior)
+	return ..()
+
+#ifdef BT_PARITY_TRACE
+/bt_action/native_melee/human/evaluate(mob/living/carbon/human/user, atom/target, list/blackboard)
+	. = ..()
+	var/atom/current_target = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
+	if(current_target && user.ai_root)
+		bt_parity_report("HMELEE [world.time] [user] result=[.] dist=[get_dist(user, current_target)] reach=[user.CanReach(current_target, user.get_active_held_item())] approach=[blackboard[BB_NATIVE_MELEE_APPROACH]] swing=[blackboard[BB_NATIVE_SWING_AT]] ready=[blackboard[BB_NATIVE_MELEE_READY_AT]] path=[length(user.ai_root.path)] dest=[user.ai_root.move_destination] doing=[user.doing] at=[user.x],[user.y]")
+#endif
 
 /bt_action/native_melee/begin_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
 	bt_parity_count_behavior(user, bt_parity_behavior)
@@ -193,6 +211,19 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 		picked += mob_type
 	return picked
 
+/// Two-sided exact binomial test at p < 0.01 that two event totals from equally many runs share one rate.
+/proc/bt_parity_binomial_differs(count_a, count_b)
+	var/total = count_a + count_b
+	if(!total)
+		return FALSE
+	var/low = min(count_a, count_b)
+	var/tail = 0
+	var/term = 0.5 ** total
+	for(var/k in 0 to low)
+		tail += term
+		term = term * (total - k) / (k + 1)
+	return 2 * tail < 0.01
+
 /proc/bt_parity_mean(list/values)
 	var/total = 0
 	for(var/v in values)
@@ -230,6 +261,8 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	var/name
 	var/one_per_tree = TRUE
 	var/list/floors = list()
+	/// Metrics the native human tree changes on purpose, reported but not judged against the controller.
+	var/list/native_human_changes = list()
 	var/list/kinds = list("animal")
 	var/run_time = BT_ARENA_RUN
 	var/list/tree_may_be_faster = list()
@@ -248,6 +281,12 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 /datum/bt_scenario/proc/turf_at(datum/unit_test/test, list/corner, dx, dy)
 	return bt_test_turf(test, corner[1] + dx, corner[2] + dy)
 
+/datum/bt_scenario/proc/count_target_losses(mob/living/beast, list/arena, list/metrics)
+	var/has_target = !!beast.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
+	if(arena["had_target"] && !has_target)
+		metrics["target_losses"] += 1
+	arena["had_target"] = has_target
+
 /datum/bt_scenario/proc/count_steps(mob/living/simple_animal/beast, list/arena, list/metrics)
 	if(beast.x != arena["last_x"] || beast.y != arena["last_y"])
 		metrics["steps"] += 1
@@ -262,8 +301,11 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	arena["attacks"] = attacks
 	arena["abilities"] = abilities
 	var/datum/bt_arena_counter/hits = new
-	if(arena["victim"])
-		hits.RegisterSignal(arena["victim"], COMSIG_ATOM_WAS_ATTACKED, TYPE_PROC_REF(/datum/bt_arena_counter, on_event))
+	var/mob/living/victim = arena["victim"]
+	if(victim)
+		// Plain humans only relay attacks with this element, so human weapon hits were never counted.
+		victim.AddElement(/datum/element/relay_attackers)
+		hits.RegisterSignal(victim, COMSIG_ATOM_WAS_ATTACKED, TYPE_PROC_REF(/datum/bt_arena_counter, on_event))
 	arena["hits"] = hits
 
 /datum/bt_scenario/proc/read_counters(list/arena, list/metrics, elapsed)
@@ -284,7 +326,7 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 /datum/bt_scenario/combat
 	name = "combat"
 	one_per_tree = FALSE
-	floors = list("first_target" = 3, "first_attack" = 4, "attacks" = 1, "hits" = 1, "damage" = 15, "steps" = 2, "mean_distance" = 0.5, "abilities" = 1)
+	floors = list("first_target" = 3, "first_attack" = 4, "attacks" = 1, "hits" = 1, "damage" = 15, "steps" = 2, "mean_distance" = 0.5, "abilities" = 1, "target_losses" = 1)
 	kinds = list("animal", "human")
 
 /datum/bt_scenario/combat/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
@@ -295,6 +337,7 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 	var/mob/living/victim = arena["victim"]
 	if(isnull(metrics["first_target"]) && beast.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET))
 		metrics["first_target"] = elapsed
+	count_target_losses(beast, arena, metrics)
 	metrics["damage"] += bt_parity_hurt(victim)
 	metrics["distance_sum"] += get_dist(beast, victim)
 	metrics["samples"] += 1
@@ -476,11 +519,32 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 #ifndef BT_PARITY_FULL
 	TEST_NOTICE(src, "skipped: build with BT_PARITY_FULL to run the full side-by-side parity suite")
 #else
+#ifdef BT_PARITY_LEGACY_PATHS
 	var/native_was = bt_parity_set_native_paths(FALSE)
+#else
+	// Live servers route both brains through the Rust nav, so parity is judged on it rather than the DM pathfinder.
+	if(!SSnav.live || !nav_test_wait_mirror(src))
+		TEST_FAIL("ImpossibleRust nav is required for parity runs (build with BT_PARITY_LEGACY_PATHS to judge on the DM pathfinder)")
+		return
+	var/native_was = bt_parity_set_native_paths(TRUE)
+	var/served_before = SSnav.paths_served
+	var/fallback_before = SSnav.paths_fallback
+#endif
+#ifdef BT_HUMAN_NATIVE
+	GLOB.bt_human_native = TRUE
+#endif
 	try
 		run_scenarios()
 	catch(var/exception/e)
 		TEST_FAIL("runtime in the parity run during [current_step]: [e.name] ([e.file]:[e.line])")
+	GLOB.bt_human_native = FALSE
+#ifndef BT_PARITY_LEGACY_PATHS
+	bt_parity_report("nav: [SSnav.paths_served - served_before] paths served by the Rust nav, [SSnav.paths_fallback - fallback_before] fell back to the DM pathfinder")
+#ifdef BT_PARITY_PATH_MODE
+	if(SSnav.paths_served == served_before)
+		TEST_FAIL("path mode served no paths from the Rust nav, so pathing was never exercised")
+#endif
+#endif
 	bt_parity_set_native_paths(native_was)
 #endif
 
@@ -499,6 +563,7 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 		for(var/turf/T as anything in arena_turfs)
 			T.ChangeTurf(/turf/open/floor/rogue)
 		opened += arena_turfs
+	nav_test_flush()
 
 	var/list/failures = list()
 	var/scenario_count = 0
@@ -522,126 +587,275 @@ GLOBAL_VAR_INIT(bt_parity_spawn_controllers, FALSE)
 			continue
 #endif
 		var/list/results = list()
-		var/per_batch = round(length(corners) / 2)
-		for(var/run in 1 to BT_ARENA_RUNS)
-			for(var/batch_start = 1; batch_start <= length(types); batch_start += per_batch)
-				var/list/batch = types.Copy(batch_start, min(batch_start + per_batch, length(types) + 1))
-				var/list/arenas = list()
-				var/slot = 0
-				for(var/mob_type in batch)
-					var/list/sides = (run % 2) ? list("tree", "controller") : list("controller", "tree")
-					for(var/side in sides)
-						slot++
-						var/list/corner = corners[slot]
-						var/mob/living/simple_animal/beast
-						current_step = "[scenario.name]: setting up [mob_type] ([side])"
-						var/list/arena = list()
-						try
-							if(side == "controller")
-								beast = bt_parity_spawn_controller(mob_type, bt_test_turf(src, corner[1] + 1, corner[2] + 1))
-							else
-								beast = new mob_type(bt_test_turf(src, corner[1] + 1, corner[2] + 1))
-							if(side == "controller" && !beast.ai_controller)
-								CRASH("controller spawn of [mob_type] has no controller")
-							arena["last_x"] = beast.x
-							arena["last_y"] = beast.y
-							arena["side"] = side
-							arena["mob_type"] = mob_type
-							beast.bt_parity_behavior_counts = list()
-							scenario.setup(src, beast, corner, arena)
-						catch(var/exception/setup_error)
-							failures |= "[scenario.name]: [mob_type] ([side]) could not be set up: [setup_error.name]"
-							continue
-						var/list/metrics = list()
-						if(!results[mob_type])
-							results[mob_type] = list("tree" = list(), "controller" = list())
-						var/list/side_results = results[mob_type][side]
-						side_results += list(metrics)
-						arena["beast"] = beast
-						arena["metrics"] = metrics
-						arenas += list(arena)
-
-				current_step = "[scenario.name]: run [run], batch from [batch_start]"
-				var/start = world.time
-				while(world.time < start + scenario.run_time)
-					for(var/list/arena as anything in arenas)
-						var/mob/living/simple_animal/beast = arena["beast"]
-						if(QDELETED(beast))
-							continue
-						scenario.sample(beast, arena, arena["metrics"], world.time - start)
-					sleep(world.tick_lag)
-
-				current_step = "[scenario.name]: clearing run [run], batch from [batch_start]"
-				for(var/list/arena as anything in arenas)
-					scenario.finish(arena["beast"], arena, arena["metrics"])
-					var/mob/living/counted = arena["beast"]
-					var/list/run_metrics = arena["metrics"]
-					run_metrics["behaviors"] = counted?.bt_parity_behavior_counts?.Copy() || list()
-#ifdef BT_PARITY_TRACE
-					var/list/trace_parts = list()
-					for(var/trace_key in run_metrics["behaviors"])
-						trace_parts += "[trace_key]=[run_metrics["behaviors"][trace_key]]"
-					bt_parity_report("TRACE [scenario.name] [arena["mob_type"]] [arena["side"]] brain=[counted?.ai_controller?.type || counted?.ai_root?.planner?.type || counted?.ai_root?.tree_typepath] held=[counted?.get_active_held_item()]/[counted?.get_inactive_held_item()] [jointext(trace_parts, " ")]")
-#endif
-					for(var/key in list("victim", "watcher", "ally"))
-						var/mob/living/carbon/human/H = arena[key]
-						if(H && !QDELETED(H))
-							H.clear_important_client_contents()
-				for(var/turf/T as anything in opened)
-					for(var/atom/movable/AM in T)
-						qdel(AM)
-				sleep(1)
-
+		run_runs(scenario, types, BT_ARENA_RUNS, results, corners, opened, failures)
+		var/list/flagged = list()
 		for(var/mob_type in results)
+			var/list/verdict = judge(scenario, results[mob_type])
+			if(length(verdict[2]))
+				flagged += mob_type
+		if(length(flagged))
+			run_runs(scenario, flagged, BT_ARENA_RECHECK_RUNS, results, corners, opened, failures)
+		for(var/mob_type in results)
+			var/expected = (mob_type in flagged) ? BT_ARENA_RUNS + BT_ARENA_RECHECK_RUNS : BT_ARENA_RUNS
 			var/list/tree_runs = results[mob_type]["tree"]
 			var/list/controller_runs = results[mob_type]["controller"]
-			if(length(tree_runs) != BT_ARENA_RUNS || length(controller_runs) != BT_ARENA_RUNS)
-				failures += "[scenario.name]: [mob_type]: incomplete runs ([length(tree_runs)] tree, [length(controller_runs)] controller)"
+			if(length(tree_runs) != expected || length(controller_runs) != expected)
+				failures += "[scenario.name]: [mob_type]: incomplete runs ([length(tree_runs)] tree, [length(controller_runs)] controller, [expected] expected)"
 				continue
-			var/list/line = list()
-			var/list/differs = list()
-			for(var/metric in scenario.floors)
-				var/list/tree_values = list()
-				var/list/controller_values = list()
-				for(var/list/metrics as anything in tree_runs)
-					tree_values += metrics[metric]
-				for(var/list/metrics as anything in controller_runs)
-					controller_values += metrics[metric]
-				line += "[metric] [round(bt_parity_mean(tree_values), 0.1)]/[round(bt_parity_mean(controller_values), 0.1)] (sd [round(sqrt(bt_parity_variance(tree_values)), 0.1)]/[round(sqrt(bt_parity_variance(controller_values)), 0.1)])"
-				if(metric in scenario.tree_may_be_faster)
-					if(bt_parity_mean(tree_values) > bt_parity_mean(controller_values) && !bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
-						differs += metric
-				else if(!bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
-					differs += metric
-			var/list/behavior_keys = list()
-			for(var/list/metrics as anything in tree_runs + controller_runs)
-				behavior_keys |= metrics["behaviors"]
-			for(var/behavior_key in behavior_keys)
-				var/list/tree_values = list()
-				var/list/controller_values = list()
-				for(var/list/metrics as anything in tree_runs)
-					var/list/counts = metrics["behaviors"]
-					tree_values += counts[behavior_key] || 0
-				for(var/list/metrics as anything in controller_runs)
-					var/list/counts = metrics["behaviors"]
-					controller_values += counts[behavior_key] || 0
-				var/tree_total = 0
-				var/controller_total = 0
-				for(var/v in tree_values)
-					tree_total += v
-				for(var/v in controller_values)
-					controller_total += v
-				line += "[behavior_key] [round(bt_parity_mean(tree_values), 0.1)]/[round(bt_parity_mean(controller_values), 0.1)]"
-				if((!tree_total && controller_total >= 3) || (!controller_total && tree_total >= 3) || !bt_parity_same(tree_values, controller_values, max(2, 0.25 * max(bt_parity_mean(tree_values), bt_parity_mean(controller_values)))))
-					differs += "behavior [behavior_key]"
-			var/report = "[scenario.name]: [mob_type]: [jointext(line, ", ")]"
-			bt_parity_report("[report][length(differs) ? " DIFFERS: [jointext(differs, ", ")]" : ""]")
-			if(length(differs))
-				failures += "[report] -- differs in [jointext(differs, ", ")]"
+			var/list/verdict = judge(scenario, results[mob_type], final = TRUE)
+			var/report = "[scenario.name]: [mob_type][(mob_type in flagged) ? " (rechecked over [expected] runs)" : ""]: [verdict[1]]"
+			bt_parity_report("[report][length(verdict[2]) ? " DIFFERS: [jointext(verdict[2], ", ")]" : ""]")
+			if(length(verdict[2]))
+				failures += "[report] -- differs in [jointext(verdict[2], ", ")]"
 
 	for(var/turf/T as anything in opened)
 		T.ChangeTurf(/turf/closed/basic)
 	TEST_ASSERT(!length(failures), "[length(failures)] tree/controller differences across [scenario_count] scenarios ([BT_ARENA_RUNS] runs each side):\n[jointext(failures, "\n")]")
+
+/datum/unit_test/bt_parity_all_controllers/proc/run_runs(datum/bt_scenario/scenario, list/types, runs, list/results, list/corners, list/turf/opened, list/failures)
+#ifdef BT_ARENA_SEEDED
+	run_runs_seeded(scenario, types, runs, results, corners, opened, failures)
+	return
+#endif
+	var/per_batch = round(length(corners) / 2)
+	for(var/run in 1 to runs)
+		for(var/batch_start = 1; batch_start <= length(types); batch_start += per_batch)
+			var/list/batch = types.Copy(batch_start, min(batch_start + per_batch, length(types) + 1))
+			var/list/arenas = list()
+			var/slot = 0
+			for(var/mob_type in batch)
+				var/list/sides = (run % 2) ? list("tree", "controller") : list("controller", "tree")
+				for(var/side in sides)
+					slot++
+					var/list/arena = open_arena(scenario, mob_type, side, corners[slot], results, failures)
+					if(arena)
+						arenas += list(arena)
+			current_step = "[scenario.name]: run [run], batch from [batch_start]"
+			sample_arenas(scenario, arenas)
+			current_step = "[scenario.name]: clearing run [run], batch from [batch_start]"
+			close_arenas(scenario, arenas, opened)
+
+/// Spawns one twin into an arena and runs the scenario's setup; returns the arena list, or null when setup failed.
+/datum/unit_test/bt_parity_all_controllers/proc/open_arena(datum/bt_scenario/scenario, mob_type, side, list/corner, list/results, list/failures, record_side = side)
+	var/mob/living/simple_animal/beast
+	current_step = "[scenario.name]: setting up [mob_type] ([side])"
+	var/list/arena = list()
+	try
+		if(side == "controller")
+			beast = bt_parity_spawn_controller(mob_type, bt_test_turf(src, corner[1] + 1, corner[2] + 1))
+		else
+			beast = new mob_type(bt_test_turf(src, corner[1] + 1, corner[2] + 1))
+		if(side == "controller" && !beast.ai_controller)
+			CRASH("controller spawn of [mob_type] has no controller")
+#ifdef BT_PARITY_REFERENCE_SUBTREES
+		// A native slice is judged against the controller cut down to the subtrees that slice has ported.
+		if(side == "controller")
+			beast.ai_controller.replace_planning_subtrees(BT_PARITY_REFERENCE_SUBTREES)
+#endif
+		arena["last_x"] = beast.x
+		arena["last_y"] = beast.y
+		arena["side"] = side
+		arena["mob_type"] = mob_type
+		beast.bt_parity_behavior_counts = list()
+		scenario.setup(src, beast, corner, arena)
+	catch(var/exception/setup_error)
+		failures |= "[scenario.name]: [mob_type] ([side]) could not be set up: [setup_error.name]"
+		return null
+	var/list/metrics = list()
+	if(!results[mob_type])
+		results[mob_type] = list("tree" = list(), "controller" = list())
+	var/list/side_results = results[mob_type][record_side]
+	side_results += list(metrics)
+	arena["beast"] = beast
+	arena["metrics"] = metrics
+	arena["track"] = list()
+	return arena
+
+/datum/unit_test/bt_parity_all_controllers/proc/sample_arenas(datum/bt_scenario/scenario, list/arenas, tick_seed)
+	var/start = world.time
+	while(world.time < start + scenario.run_time)
+		// Re-seeding every tick stops other subsystems' draws, which fall on different ticks in each half, from shifting the whole stream.
+		if(tick_seed)
+			rand_seed(tick_seed + (world.time - start) / world.tick_lag)
+		for(var/list/arena as anything in arenas)
+			var/mob/living/simple_animal/beast = arena["beast"]
+			if(QDELETED(beast))
+				continue
+			scenario.sample(beast, arena, arena["metrics"], world.time - start)
+			if(!arena["held_start"] && world.time - start >= 1.5 SECONDS)
+				arena["held_start"] = bt_parity_held_types(beast)
+			var/list/track = arena["track"]
+#ifdef BT_ARENA_SEEDED_PROBE
+			// A draw per sample shows whether the shared random stream itself drifted before the positions did.
+			track += "[beast.x],[beast.y],[beast.dir] r[rand(1, 999999)]"
+#else
+			track += "[beast.x],[beast.y],[beast.dir]"
+#endif
+		sleep(world.tick_lag)
+
+/datum/unit_test/bt_parity_all_controllers/proc/close_arenas(datum/bt_scenario/scenario, list/arenas, list/turf/opened)
+	for(var/list/arena as anything in arenas)
+		scenario.finish(arena["beast"], arena, arena["metrics"])
+		var/mob/living/counted = arena["beast"]
+		var/list/run_metrics = arena["metrics"]
+		run_metrics["behaviors"] = counted?.bt_parity_behavior_counts?.Copy() || list()
+		run_metrics["track"] = arena["track"]
+		run_metrics["held"] = arena["held_start"]
+#ifdef BT_PARITY_TRACE
+		var/list/trace_parts = list()
+		for(var/trace_key in run_metrics["behaviors"])
+			trace_parts += "[trace_key]=[run_metrics["behaviors"][trace_key]]"
+		bt_parity_report("TRACE [scenario.name] [arena["mob_type"]] [arena["side"]] brain=[counted?.ai_controller?.type || counted?.ai_root?.planner?.type || counted?.ai_root?.tree_typepath] held=[counted?.get_active_held_item()]/[counted?.get_inactive_held_item()] [jointext(trace_parts, " ")]")
+#endif
+		for(var/key in list("victim", "watcher", "ally"))
+			var/mob/living/carbon/human/H = arena[key]
+			if(H && !QDELETED(H))
+				H.clear_important_client_contents()
+	for(var/turf/T as anything in opened)
+		for(var/atom/movable/AM in T)
+			qdel(AM)
+	sleep(1)
+
+#ifdef BT_PARITY_PATH_MODE
+// Live NPCs mostly fight players, whose client puts hybrid pathing on A*; arena victims have none, so both brains are forced onto paths.
+/datum/ai_movement/hybrid_pathing
+	always_advanced = TRUE
+
+/datum/behavior_tree/node/parallel/root/native_basic_movement_allowed(atom/goal)
+	return FALSE
+#endif
+
+/mob/living/var/bt_parity_creation_seed
+GLOBAL_VAR_INIT(bt_parity_seeding, FALSE)
+
+// NPCs roll race, stats and loadout from an after_creation timer, so seeded pairs re-seed as that callback starts to roll the same mob.
+/datum/callback/Invoke(...)
+	if(GLOB.bt_parity_seeding)
+		bt_parity_seed_creation(object, delegate)
+	return ..()
+
+/datum/callback/InvokeAsync(...)
+	if(GLOB.bt_parity_seeding)
+		bt_parity_seed_creation(object, delegate)
+	return ..()
+
+/proc/bt_parity_seed_creation(datum/object, delegate)
+	var/mob/living/created = object
+	if(istype(created) && created.bt_parity_creation_seed && findtext("[delegate]", "after_creation"))
+		rand_seed(created.bt_parity_creation_seed)
+
+/// Held item types as text; mobs without hands return 0 rather than null from the held-item procs.
+/proc/bt_parity_held_types(mob/living/holder)
+	var/obj/item/active = holder?.get_active_held_item()
+	var/obj/item/inactive = holder?.get_inactive_held_item()
+	return "[istype(active) ? active.type : ""]/[istype(inactive) ? inactive.type : ""]"
+
+/// Text to a stable seed, so a scenario, mob type and run always replay the same random sequence.
+/proc/bt_parity_seed(text)
+	// DM numbers are single floats, so every intermediate stays under 2^24 to keep the low digits.
+	var/hash = 5381
+	for(var/i in 1 to length(text))
+		hash = (hash * 31 + text2ascii(text, i)) % 65521
+	return hash
+
+/// Runs each pair alone and in turn from the same seed, so most chance cancels out of the comparison and the report shows where the twins first part.
+/datum/unit_test/bt_parity_all_controllers/proc/run_runs_seeded(datum/bt_scenario/scenario, list/types, runs, list/results, list/corners, list/turf/opened, list/failures)
+	GLOB.bt_parity_seeding = TRUE
+	for(var/run in 1 to runs)
+		for(var/mob_type in types)
+			var/list/side_lists = results[mob_type]
+			var/list/done = side_lists ? side_lists["controller"] : null
+			// Seeding on the runs already recorded keeps recheck runs from replaying the first pass.
+			var/seed = bt_parity_seed("[scenario.name]|[mob_type]|[length(done)]")
+			var/list/pair = list()
+			for(var/side in list("controller", "tree"))
+				// Both halves start one tick before a controller planning pass, so plan cadence lines up between them.
+				while(SSai_controllers.next_fire > world.time + world.tick_lag)
+					sleep(world.tick_lag)
+				rand_seed(seed)
+#ifdef BT_ARENA_SEEDED_SELFCHECK
+				var/list/arena = open_arena(scenario, mob_type, "controller", corners[1], results, failures, record_side = side)
+#else
+				var/list/arena = open_arena(scenario, mob_type, side, corners[1], results, failures)
+#endif
+				if(!arena)
+					continue
+				var/mob/living/seeded_beast = arena["beast"]
+				seeded_beast.bt_parity_creation_seed = seed + 2
+				current_step = "[scenario.name]: seeded run [run], [mob_type] ([side])"
+				rand_seed(seed + 1)
+#ifdef BT_ARENA_SEEDED_PROBE
+				var/list/phases = list()
+				for(var/datum/controller/subsystem/subsystem as anything in Master.subsystems)
+					if(subsystem.can_fire && !(subsystem.flags & SS_NO_FIRE))
+						phases += "[subsystem.name]=[subsystem.next_fire - world.time]"
+				bt_parity_report("PHASES [side] [jointext(phases, " ")]")
+#endif
+				sample_arenas(scenario, list(arena), seed + 1)
+				close_arenas(scenario, list(arena), opened)
+				pair += list(arena["metrics"])
+			if(length(pair) == 2)
+				bt_parity_report("SEEDED [scenario.name] [mob_type] run [run] seed [seed]: [bt_parity_divergence(pair[1], pair[2])]")
+	GLOB.bt_parity_seeding = FALSE
+
+/// Describes where two seeded runs first differ: loadout, then the tick their positions part.
+/proc/bt_parity_divergence(list/first, list/second)
+	if(first["held"] != second["held"])
+		return "different loadout at 1.5s ([first["held"]] vs [second["held"]])"
+	var/list/track_a = first["track"]
+	var/list/track_b = second["track"]
+	for(var/i in 1 to min(length(track_a), length(track_b)))
+		if(track_a[i] != track_b[i])
+			var/context = i > 1 ? " after [track_a[i - 1]] / [track_b[i - 1]]" : ""
+			return "samples part at [i] ([(i - 1) * world.tick_lag]ds): [track_a[i]] vs [track_b[i]][context]"
+	return "identical over [min(length(track_a), length(track_b))] samples"
+
+/datum/unit_test/bt_parity_all_controllers/proc/judge(datum/bt_scenario/scenario, list/side_runs, final = FALSE)
+	var/list/tree_runs = side_runs["tree"]
+	var/list/controller_runs = side_runs["controller"]
+	var/list/line = list()
+	var/list/differs = list()
+	for(var/metric in scenario.floors)
+		var/list/tree_values = list()
+		var/list/controller_values = list()
+		for(var/list/metrics as anything in tree_runs)
+			tree_values += metrics[metric]
+		for(var/list/metrics as anything in controller_runs)
+			controller_values += metrics[metric]
+		line += "[metric] [round(bt_parity_mean(tree_values), 0.1)]/[round(bt_parity_mean(controller_values), 0.1)] (sd [round(sqrt(bt_parity_variance(tree_values)), 0.1)]/[round(sqrt(bt_parity_variance(controller_values)), 0.1)])"
+#ifdef BT_HUMAN_NATIVE
+		if(metric in scenario.native_human_changes)
+			continue
+#endif
+		if(metric in scenario.tree_may_be_faster)
+			if(bt_parity_mean(tree_values) > bt_parity_mean(controller_values) && !bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
+				differs += metric
+		else if(!bt_parity_same(tree_values, controller_values, scenario.floors[metric]))
+			differs += metric
+	var/list/behavior_keys = list()
+	for(var/list/metrics as anything in tree_runs + controller_runs)
+		behavior_keys |= metrics["behaviors"]
+	for(var/behavior_key in behavior_keys)
+		var/list/tree_values = list()
+		var/list/controller_values = list()
+		for(var/list/metrics as anything in tree_runs)
+			var/list/counts = metrics["behaviors"]
+			tree_values += counts[behavior_key] || 0
+		for(var/list/metrics as anything in controller_runs)
+			var/list/counts = metrics["behaviors"]
+			controller_values += counts[behavior_key] || 0
+		var/tree_total = 0
+		var/controller_total = 0
+		for(var/v in tree_values)
+			tree_total += v
+		for(var/v in controller_values)
+			controller_total += v
+		line += "[behavior_key] [round(bt_parity_mean(tree_values), 0.1)]/[round(bt_parity_mean(controller_values), 0.1)]"
+		// A behaviour missing on one side triggers a recheck at 3 events, but the final verdict only fails it when that split is unlikely under one shared rate.
+		var/one_sided = (!tree_total || !controller_total) && (final ? bt_parity_binomial_differs(tree_total, controller_total) : max(tree_total, controller_total) >= 3)
+		if(one_sided || !bt_parity_same(tree_values, controller_values, max(2, 0.25 * max(bt_parity_mean(tree_values), bt_parity_mean(controller_values)))))
+			differs += "behavior [behavior_key]"
+	return list(jointext(line, ", "), differs)
 
 /datum/unit_test/bt_parity_starting_blackboards
 

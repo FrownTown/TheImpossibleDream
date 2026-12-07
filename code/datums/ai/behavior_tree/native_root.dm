@@ -13,6 +13,7 @@
 	var/pending_path_searching = FALSE
 	var/datum/behavior_tree/node/action/deferred_previous
 	var/native_next_climb = 0
+	var/datum/behavior_tree/node/native_tree
 
 /datum/behavior_tree/node/parallel/root/proc/setup_native(mob/living/owner)
 	pawn = owner
@@ -26,6 +27,8 @@
 	max_target_distance = tree.max_target_distance
 	for(var/key in tree.initial_blackboard)
 		blackboard[key] = tree.initial_blackboard[key]
+	native_tree = tree
+	tree.native_possess(owner)
 	if(converted_from)
 		RegisterSignal(owner, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(native_on_attacked), override = TRUE)
 
@@ -41,6 +44,8 @@
 	wake_for_combat()
 
 /datum/behavior_tree/node/parallel/root/proc/native_cancel_actions()
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
 	abort_running()
 	if(pawn && (path || move_destination))
 		pawn.clear_ai_path()

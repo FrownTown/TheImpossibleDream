@@ -325,6 +325,7 @@
 	user.ClickOn(swing_at, list())
 
 /bt_action/native_melee/abort(mob/living/user, list/blackboard)
+	SSai.release_claim(user)
 	blackboard -= BB_NATIVE_SWING_AT
 	blackboard -= BB_NATIVE_SWING_TURF
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root

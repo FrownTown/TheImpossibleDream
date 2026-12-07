@@ -72,6 +72,8 @@
 #include "behavior_tree_sync.dm"
 #include "behavior_tree_find_watch.dm"
 #include "behavior_tree_fixes.dm"
+#include "behavior_tree_human_native.dm"
+#include "item_attack.dm"
 #include "behavior_tree_nav.dm"
 #include "behavior_tree_vm.dm"
 #include "pathfinder_pool.dm"

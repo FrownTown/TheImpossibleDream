@@ -155,3 +155,50 @@ GLOBAL_VAR_INIT(bt_sync_inflight_peak, 0)
 	if(teardown_runtimes)
 		TEST_FAIL("[teardown_runtimes] runtimes while path searches queued by deleted volves drained")
 	bt_parity_close(opened)
+
+GLOBAL_VAR_INIT(bt_sync_human_swings, 0)
+
+/bt_action/native_melee/human/resolve_swing(mob/living/carbon/human/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
+	if(GLOB.bt_sync_watching)
+		GLOB.bt_sync_human_swings++
+	return ..()
+
+/datum/unit_test/bt_sync_human_native_never_sleeps
+	priority = TEST_LONGER
+
+/datum/unit_test/bt_sync_human_native_never_sleeps/Run()
+	var/list/turf/opened = bt_parity_open(src, -30, -40, 30, -20)
+	var/human_native_was = GLOB.bt_human_native
+	GLOB.bt_human_native = TRUE
+	var/list/mob/living/carbon/human/victims = list()
+	for(var/i in 1 to 10)
+		var/mob/living/carbon/human/victim = new(bt_test_turf(src, rand(-28, 28), rand(-38, -22)))
+		victims += victim
+		bt_parity_prepare(victim)
+	var/list/mob/living/carbon/human/goblins = list()
+	for(var/i in 1 to 20)
+		var/mob/living/carbon/human/goblin = new /mob/living/carbon/human/species/goblin/npc(bt_test_turf(src, rand(-28, 28), rand(-38, -22)))
+		goblins += goblin
+		TEST_ASSERT(istype(goblin.ai_root?.native_tree, /datum/behavior_tree/node/selector/human_npc_tree), "[goblin] did not get the native human tree")
+		goblin.ai_wake_for_combat()
+	GLOB.bt_human_native = human_native_was
+	GLOB.bt_sync_human_swings = 0
+	GLOB.bt_sync_sleeps = list()
+	var/runtimes_before = bt_sync_runtimes
+	GLOB.bt_sync_watching = TRUE
+	for(var/tick in 1 to 12)
+		for(var/mob/living/carbon/human/victim as anything in victims)
+			bt_parity_hurt(victim)
+		sleep(1 SECONDS)
+	GLOB.bt_sync_watching = FALSE
+	var/runtimes = bt_sync_runtimes - runtimes_before
+	bt_parity_report("human sync sleep: [GLOB.bt_sync_human_swings] swings resolved, [length(GLOB.bt_sync_sleeps)] sleeps, [runtimes] runtimes")
+	TEST_ASSERT(GLOB.bt_sync_human_swings, "no native human swing resolved, so the scenario never reached melee")
+	TEST_ASSERT(!length(GLOB.bt_sync_sleeps), "native human tree slept in sync dispatch: [jointext(GLOB.bt_sync_sleeps.Copy(1, min(length(GLOB.bt_sync_sleeps), 10) + 1), "; ")]")
+	TEST_ASSERT_EQUAL(runtimes, 0, "runtime errors while native human NPCs fought")
+	for(var/mob/living/carbon/human/goblin as anything in goblins)
+		qdel(goblin)
+	for(var/mob/living/carbon/human/victim as anything in victims)
+		bt_parity_cleanup(victim)
+		qdel(victim)
+	bt_parity_close(opened)

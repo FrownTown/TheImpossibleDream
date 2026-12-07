@@ -222,6 +222,9 @@
 					if(future_path && length(future_path) && future_path[length(future_path)] == get_turf(controller.current_movement_target))
 						controller.movement_path = future_path.Copy()
 						controller.clear_blackboard_key(future_path_blackboard_key)
+						if(isliving(movable_pawn))
+							var/mob/living/claimer = movable_pawn
+							claimer.ai_claim_path_end(controller.movement_path)
 						SEND_SIGNAL(controller.pawn, COMSIG_AI_PATH_SWAPPED, controller.movement_path)
 					else
 						generate_path = TRUE
@@ -267,8 +270,8 @@
 						continue
 					COOLDOWN_START(controller, repath_cooldown, 0.3 SECONDS) // AP: aggressive anticipatory repath
 					// Generate the future path and store it in the controller's blackboard
-					var/list/new_future_path = get_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
-						max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access())
+					var/list/new_future_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
+						max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access(), claimant = isliving(movable_pawn) ? movable_pawn : null)
 					// Strip the caller's own turf if AStar included it — see note on main path gen below
 					if(length(new_future_path) && new_future_path[1] == get_turf(movable_pawn))
 						new_future_path.Cut(1, 2)
@@ -289,13 +292,17 @@
 				if(QDELETED(controller.current_movement_target) || controller.current_movement_target.loc == movable_pawn)
 					continue
 				COOLDOWN_START(controller, repath_cooldown, 0.5 SECONDS) // AP: aggressive repath
-				controller.movement_path = get_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
-					max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access())
+				// The Rust nav answers first, as it does for behavior tree roots, with the DM pathfinder as its fallback.
+				controller.movement_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
+					max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access(), claimant = isliving(movable_pawn) ? movable_pawn : null)
 				// AStar includes the caller's current turf as path[1] — strip it so path[1] is
 				// always the next tile to step to. Matches old _npc.dm:503 behavior.
 				if(length(controller.movement_path) && controller.movement_path[1] == get_turf(movable_pawn))
 					controller.movement_path.Cut(1, 2)
 				controller.clear_blackboard_key(future_path_blackboard_key) // Clear any future path as we have a fresh main path
+				if(isliving(movable_pawn))
+					var/mob/living/claimer = movable_pawn
+					claimer.ai_claim_path_end(controller.movement_path)
 				SEND_SIGNAL(controller.pawn, COMSIG_AI_PATH_GENERATED, controller.movement_path)
 
 /datum/ai_movement/hybrid_pathing/proc/swim_needs_planning(atom/movable/pawn, turf/current_turf, turf/target_turf)

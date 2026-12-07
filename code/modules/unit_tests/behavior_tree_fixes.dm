@@ -126,3 +126,63 @@ GLOBAL_VAR_INIT(bt_test_sleep_xp_calls, 0)
 		minion.SelectBehaviors(spider.ai_root, 1)
 	catch(var/exception/planning_error)
 		TEST_FAIL("a mirespider following a human runtimed while planning: [planning_error.name]")
+
+GLOBAL_LIST_EMPTY(bt_fix_dropped_keys)
+
+/datum/ai_behavior/bt_fix_dropped
+
+/datum/ai_behavior/bt_fix_dropped/finish_action(datum/ai_controller/controller, succeeded, key)
+	GLOB.bt_fix_dropped_keys += "controller:[key]"
+	return ..()
+
+/bt_behavior/bt_fix_dropped
+
+/bt_behavior/bt_fix_dropped/finish_action(datum/behavior_tree/node/parallel/root/controller, succeeded, key)
+	GLOB.bt_fix_dropped_keys += "tree:[key]"
+	return ..()
+
+/datum/unit_test/bt_fix_dropped_behavior_keeps_arguments
+
+/datum/unit_test/bt_fix_dropped_behavior_keeps_arguments/Run()
+	GLOB.bt_fix_dropped_keys = list()
+	var/mob/living/carbon/human/controller_mob = bt_parity_spawn_controller(/mob/living/carbon/human/species/goblin/npc, run_loc_floor_bottom_left)
+	var/mob/living/carbon/human/tree_mob = new /mob/living/carbon/human/species/goblin/npc(run_loc_floor_top_right)
+	var/datum/ai_controller/controller = controller_mob.ai_controller
+	var/datum/behavior_tree/node/parallel/root/root = tree_mob.ai_root
+	TEST_ASSERT(controller && root?.planner, "the goblin twins did not get a controller and a planner")
+	controller.queue_behavior(/datum/ai_behavior/bt_fix_dropped, "dropped_key")
+	controller.failed_planning_cooldown = 0
+	controller.SelectBehaviors(0.5)
+	root.queue_behavior(/bt_behavior/bt_fix_dropped, "dropped_key")
+	root.failed_planning_cooldown = 0
+	root.SelectBehaviors(0.5)
+	TEST_ASSERT("controller:dropped_key" in GLOB.bt_fix_dropped_keys, "a behaviour dropped by the controller's plan finished without its stored arguments: [jointext(GLOB.bt_fix_dropped_keys, ", ")]")
+	TEST_ASSERT("tree:dropped_key" in GLOB.bt_fix_dropped_keys, "a behaviour dropped by the planner's plan finished without its stored arguments: [jointext(GLOB.bt_fix_dropped_keys, ", ")]")
+	qdel(controller_mob)
+	qdel(tree_mob)
+
+/datum/unit_test/bt_fix_wield_offhand_twohander
+
+/datum/unit_test/bt_fix_wield_offhand_twohander/Run()
+	var/mob/living/carbon/human/controller_mob = bt_parity_spawn_controller(/mob/living/carbon/human/species/goblin/npc, run_loc_floor_bottom_left)
+	var/mob/living/carbon/human/tree_mob = new /mob/living/carbon/human/species/goblin/npc(run_loc_floor_top_right)
+	TEST_ASSERT(controller_mob.ai_controller && tree_mob.ai_root?.planner, "the goblin twins did not get a controller and a planner")
+	var/list/staves = list()
+	for(var/mob/living/carbon/human/pawn as anything in list(controller_mob, tree_mob))
+		for(var/obj/item/held as anything in pawn.held_items)
+			if(held)
+				qdel(held)
+		var/obj/item/rogueweapon/woodstaff/quarterstaff/staff = new(pawn.loc)
+		staves += staff
+		TEST_ASSERT(pawn.put_in_inactive_hand(staff), "[pawn] could not hold the staff in its off hand")
+		TEST_ASSERT(!pawn.get_active_held_item(), "[pawn] still holds something in its active hand")
+	var/datum/ai_behavior/wield_weapon/controller_wield = GET_AI_BEHAVIOR(/datum/ai_behavior/wield_weapon)
+	controller_wield.perform(0.5, controller_mob.ai_controller)
+	var/bt_behavior/wield_weapon/tree_wield = GET_BT_BEHAVIOR(/bt_behavior/wield_weapon)
+	tree_wield.perform(0.5, tree_mob.ai_root)
+	var/obj/item/controller_staff = staves[1]
+	var/obj/item/tree_staff = staves[2]
+	TEST_ASSERT(controller_staff.wielded, "the controller's wield behaviour left an off-hand two-hander unwielded")
+	TEST_ASSERT(tree_staff.wielded, "the planner's wield behaviour left an off-hand two-hander unwielded")
+	qdel(controller_mob)
+	qdel(tree_mob)

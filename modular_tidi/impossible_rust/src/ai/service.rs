@@ -1,11 +1,48 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use super::grid::{Annotation, GridMirror};
-use super::nav::{find_path_avoiding, key, PathProfile};
+use super::nav::{find_path_stopping, key, PathProfile, StopRule};
 use crate::byond::{self, Args, Value};
 
 static MIRROR: Mutex<Option<GridMirror>> = Mutex::new(None);
+
+/// The turf each AI mob has claimed as its path end, mirrored from SSai: turf key to claimer, and claimer to turf key.
+#[derive(Default)]
+pub struct Claims {
+    pub by_turf: HashMap<u32, u32>,
+    by_claimer: HashMap<u32, u32>,
+}
+
+impl Claims {
+    pub fn claim(&mut self, turf: u32, claimer: u32) {
+        self.release(claimer);
+        if let Some(previous) = self.by_turf.insert(turf, claimer) {
+            self.by_claimer.remove(&previous);
+        }
+        self.by_claimer.insert(claimer, turf);
+    }
+
+    pub fn release(&mut self, claimer: u32) {
+        if let Some(turf) = self.by_claimer.remove(&claimer) {
+            if self.by_turf.get(&turf) == Some(&claimer) {
+                self.by_turf.remove(&turf);
+            }
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.by_turf.clear();
+        self.by_claimer.clear();
+    }
+}
+
+static CLAIMS: Mutex<Option<Claims>> = Mutex::new(None);
+
+pub fn with_claims<T>(body: impl FnOnce(&mut Claims) -> T) -> T {
+    let mut guard = CLAIMS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    body(guard.get_or_insert_with(Claims::default))
+}
 
 fn mirror() -> MutexGuard<'static, Option<GridMirror>> {
     MIRROR.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -83,26 +120,44 @@ pub fn update_door_integrity(flat: &[f32]) -> Result<usize, String> {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn find(start: (i32, i32, i32), goal: (i32, i32, i32), max_cost: f32, profile: u32, avoid: &[f32]) -> Result<Vec<f32>, String> {
+/// `min_dist` above zero stops at the first in-reach tile not claimed by anyone but `claimer`, as DM's AStar does with claims.
+#[allow(clippy::too_many_arguments)]
+pub fn find(
+    start: (i32, i32, i32),
+    goal: (i32, i32, i32),
+    max_cost: f32,
+    profile: u32,
+    avoid: &[f32],
+    min_dist: i32,
+    claimer: u32,
+) -> Result<Vec<f32>, String> {
     let blocked: HashSet<u32> = avoid
         .as_chunks::<3>()
         .0
         .iter()
         .map(|p| key(p[0] as i32, p[1] as i32, p[2] as i32))
         .collect();
-    with_mirror(|grid| {
-        Ok(find_path_avoiding(
-            grid,
-            start.0,
-            start.1,
-            start.2,
-            goal.0,
-            goal.1,
-            goal.2,
-            max_cost,
-            &PathProfile::unpack(profile),
-            &blocked,
-        ))
+    with_claims(|claims| {
+        let rule = StopRule {
+            min_dist,
+            claims: &claims.by_turf,
+            claimer,
+        };
+        with_mirror(|grid| {
+            Ok(find_path_stopping(
+                grid,
+                start.0,
+                start.1,
+                start.2,
+                goal.0,
+                goal.1,
+                goal.2,
+                max_cost,
+                &PathProfile::unpack(profile),
+                &blocked,
+                (min_dist > 0).then_some(&rule),
+            ))
+        })
     })
 }
 
@@ -157,7 +212,33 @@ export!(nav_find_path, |args| {
     let max_cost = args.num(6)?;
     let profile = args.num(7)? as u32;
     let avoid = if args.len() > 8 { args.nums(8)? } else { Vec::new() };
-    byond::list_of_nums(&find(start, goal, max_cost, profile, &avoid)?)
+    let min_dist = if args.len() > 9 { args.num(9)? as i32 } else { 0 };
+    let claimer = if args.len() > 10 { args.num(10)? as u32 } else { 0 };
+    byond::list_of_nums(&find(start, goal, max_cost, profile, &avoid, min_dist, claimer)?)
+});
+
+export!(nav_claim, |args| {
+    let (x, y, z) = coords(&args, 0)?;
+    let claimer = args.num(3)? as u32;
+    with_claims(|claims| claims.claim(key(x, y, z), claimer));
+    ok()
+});
+
+export!(nav_release_claim, |args| {
+    let claimer = args.num(0)? as u32;
+    with_claims(|claims| claims.release(claimer));
+    ok()
+});
+
+export!(nav_clear_claims, |_args| {
+    with_claims(|claims| claims.clear());
+    ok()
+});
+
+export!(nav_claim_owner, |args| {
+    let (x, y, z) = coords(&args, 0)?;
+    let owner = with_claims(|claims| claims.by_turf.get(&key(x, y, z)).copied().unwrap_or(0));
+    byond::num(owner as f32)
 });
 
 export!(nav_cell, |args| {

@@ -69,8 +69,6 @@
 	if(!ai_root || !get_turf(src) || IsKnockdown() || IsParalyzed())
 		return FALSE
 	SSai.WakeUp(src)
-	if(ai_root.move_destination)
-		SSai.unclaim_turf(get_turf(ai_root.move_destination), src)
 	ai_root.path = null
 	ai_root.move_destination = null
 	return FALSE
@@ -124,16 +122,9 @@
 
 	if(ai_root.target && (ai_root.move_destination == ai_root.target || ai_root.move_destination == get_turf(ai_root.target)))
 		if(get_dist(src, ai_root.target) <= 1)
-			// Unclaim old destination
-			if(ai_root.move_destination)
-				SSai.unclaim_turf(get_turf(ai_root.move_destination), src)
 			ai_root.path = null
 			ai_root.move_destination = null
 			return FALSE
-
-	// Unclaim old destination before setting new one
-	if(ai_root.move_destination)
-		SSai.unclaim_turf(get_turf(ai_root.move_destination), src)
 
 	// For a 1 step path to static destinations, just set it directly for performance
 	// For mob/obj targets, only skip pathfinding if we're already adjacent
@@ -182,8 +173,7 @@
 
 	if(length(ai_root.path) > 0)
 		ai_root.move_destination = destination
-		// Claim the destination turf
-		SSai.claim_turf(get_turf(ai_root.move_destination), src)
+		ai_claim_path_end(ai_root.path)
 		// Clear failed path tracking since we succeeded
 		if(ai_root.blackboard)
 			ai_root.blackboard -= AIBLK_FAILED_PATH_DEST
@@ -243,7 +233,7 @@
 	SSai.path_searches++
 	if(ai_root?.sync_dispatch)
 		return bt_find_path_without_sleeping(start_turf, dest_turf, stop_short)
-	return bt_same_z_path(bt_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE), start_turf)
+	return bt_same_z_path(bt_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE, claimant = src), start_turf)
 
 /mob/living/proc/bt_same_z_path(list/found, turf/start_turf)
 	if(!length(found))
@@ -261,7 +251,7 @@
 		var/list/ready = root.pending_path_result
 		root.clear_pending_path()
 		return bt_same_z_path(ready, start_turf)
-	var/list/native = nav_native_path(src, dest_turf, BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, null)
+	var/list/native = nav_native_path(src, dest_turf, BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, null, claimant = src)
 	if(islist(native))
 		SSnav.paths_served++
 		return bt_same_z_path(native, start_turf)
@@ -281,7 +271,7 @@
 	return bt_same_z_path(finished, start_turf)
 
 /mob/living/proc/bt_search_path_detached(datum/behavior_tree/node/parallel/root/root, turf/start_turf, turf/dest_turf, stop_short)
-	var/list/found = get_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE)
+	var/list/found = get_path_to(src, dest_turf, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d), BT_PATH_MAX_LENGTH, BT_PATH_MAX_LENGTH, stop_short, allow_multiz = FALSE, claimant = src, avoid_turfs = bt_path_blockers(src, start_turf, dest_turf, BT_PATH_MAX_LENGTH))
 	if(QDELETED(src) || ai_root != root || !root.pending_path_searching)
 		return
 	root.pending_path_result = found

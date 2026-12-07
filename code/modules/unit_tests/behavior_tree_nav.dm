@@ -263,3 +263,100 @@
 	SSnav.native_paths = was_native
 
 #undef NAV_ARENA
+
+/// Paths a native-root wolf to `target` with the current pathfinder, waiting out a detached legacy search.
+/proc/nav_test_claim_path(mob/living/walker, atom/target)
+	walker.set_ai_path_to(target)
+	for(var/i in 1 to 30)
+		if(length(walker.ai_root.path))
+			break
+		sleep(1)
+		walker.set_ai_path_to(target)
+	return length(walker.ai_root.path) ? walker.ai_root.path[length(walker.ai_root.path)] : null
+
+/datum/unit_test/bt_nav_claims_spread_attackers
+
+/datum/unit_test/bt_nav_claims_spread_attackers/Run()
+	if(!SSnav.live || !nav_test_wait_mirror(src))
+		TEST_FAIL("ImpossibleRust nav is required")
+		return
+	var/list/turf/opened = nav_test_open_arena(src, -40, 10)
+	nav_test_flush()
+	var/turf/target_turf = bt_test_turf(src, -36, 14)
+	// An object target keeps the wolves' own AI from chasing it between the path calls.
+	var/obj/structure/closet/crate/target = new(target_turf)
+	target.density = FALSE
+	var/native_was = SSnav.native_paths
+	for(var/native in list(TRUE, FALSE))
+		SSnav.native_paths = native
+		var/label = native ? "Rust nav" : "DM pathfinder"
+		var/turf/start = bt_test_turf(src, -40, 14)
+		var/mob/living/simple_animal/first = new /mob/living/simple_animal/hostile/retaliate/rogue/wolf(start)
+		var/mob/living/simple_animal/second = new /mob/living/simple_animal/hostile/retaliate/rogue/wolf(start)
+		var/turf/first_end = nav_test_claim_path(first, target)
+		var/turf/second_end = nav_test_claim_path(second, target)
+		TEST_ASSERT(first_end && second_end, "[label]: a wolf found no path to the target")
+		TEST_ASSERT(first_end != second_end, "[label]: two attackers claimed the same end tile [first_end?.x],[first_end?.y]")
+		TEST_ASSERT_EQUAL(second_end?.Distance_cardinal_3d(target_turf), 1, "[label]: the second attacker's path ended out of reach")
+		qdel(first)
+		qdel(second)
+	SSnav.native_paths = native_was
+	qdel(target)
+	nav_test_close_arena(opened)
+
+/datum/unit_test/bt_nav_claims_mirror
+
+/datum/unit_test/bt_nav_claims_mirror/Run()
+	if(!SSnav.live || !nav_test_wait_mirror(src))
+		TEST_FAIL("ImpossibleRust nav is required")
+		return
+	var/list/turf/opened = nav_test_open_arena(src, -40, 10)
+	nav_test_flush()
+	var/turf/claimed = bt_test_turf(src, -38, 12)
+	var/mob/living/simple_animal/wolf = new /mob/living/simple_animal/hostile/retaliate/rogue/wolf(bt_test_turf(src, -40, 12))
+	SSai.claim_turf(claimed, wolf)
+	TEST_ASSERT_EQUAL(SSai.turf_claimed_by(claimed), wolf, "SSai did not record the claim")
+	TEST_ASSERT_EQUAL(nav_mirror_claim_owner(claimed), wolf.ai_claim_number(), "the Rust nav did not mirror the claim")
+	var/turf/moved = bt_test_turf(src, -37, 12)
+	SSai.claim_turf(moved, wolf)
+	TEST_ASSERT(!SSai.turf_claimed_by(claimed), "a new claim left the old tile claimed in SSai")
+	TEST_ASSERT_EQUAL(nav_mirror_claim_owner(claimed), 0, "a new claim left the old tile claimed in the Rust nav")
+	TEST_ASSERT_EQUAL(nav_mirror_claim_owner(moved), wolf.ai_claim_number(), "the Rust nav did not follow the moved claim")
+	var/number = wolf.ai_claim_number()
+	qdel(wolf)
+	TEST_ASSERT(!SSai.turf_claimed_by(moved), "a deleted mob kept its claim in SSai")
+	TEST_ASSERT(nav_mirror_claim_owner(moved) != number, "a deleted mob kept its claim in the Rust nav")
+	nav_test_close_arena(opened)
+
+/datum/unit_test/bt_nav_claims_all_taken
+
+/datum/unit_test/bt_nav_claims_all_taken/Run()
+	if(!SSnav.live || !nav_test_wait_mirror(src))
+		TEST_FAIL("ImpossibleRust nav is required")
+		return
+	var/list/turf/opened = nav_test_open_arena(src, -40, 10)
+	nav_test_flush()
+	var/turf/target_turf = bt_test_turf(src, -36, 14)
+	var/obj/structure/closet/crate/target = new(target_turf)
+	target.density = FALSE
+	var/list/holders = list()
+	for(var/direction in GLOB.cardinals)
+		var/mob/living/simple_animal/holder = new /mob/living/simple_animal/hostile/retaliate/rogue/wolf(bt_test_turf(src, -40, 10))
+		SSai.claim_turf(get_step(target_turf, direction), holder)
+		holders += holder
+	var/native_was = SSnav.native_paths
+	for(var/native in list(TRUE, FALSE))
+		SSnav.native_paths = native
+		var/mob/living/simple_animal/walker = new /mob/living/simple_animal/hostile/retaliate/rogue/wolf(bt_test_turf(src, -40, 14))
+		var/turf/end = nav_test_claim_path(walker, target)
+		TEST_ASSERT(end, "[native ? "Rust nav" : "DM pathfinder"]: no path when every tile in reach was claimed")
+		var/list/coords = list()
+		for(var/turf/step as anything in walker.ai_root.path)
+			coords += "[step.x - target_turf.x],[step.y - target_turf.y]"
+		TEST_ASSERT_EQUAL(end?.Distance_cardinal_3d(target_turf), 1, "[native ? "Rust nav" : "DM pathfinder"]: the fallback path ended out of reach (path relative to the target: [jointext(coords, " ")])")
+		qdel(walker)
+	SSnav.native_paths = native_was
+	for(var/mob/living/holder as anything in holders)
+		qdel(holder)
+	qdel(target)
+	nav_test_close_arena(opened)

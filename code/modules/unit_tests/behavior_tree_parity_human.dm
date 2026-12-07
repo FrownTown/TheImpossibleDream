@@ -222,3 +222,114 @@
 	qdel(controller_ally)
 
 #undef BT_HUMAN_ARENA_SIZE
+
+/datum/bt_scenario/lost_sight
+	name = "chase after losing sight"
+	kinds = list("human")
+	run_time = 25 SECONDS
+	floors = list("first_target" = 3, "lost_target" = 5, "reached_last_seen" = 10, "steps" = 3, "search_steps" = 2)
+	// Native humans keep the controller's hold, then pursue and search like the planner (user decision 2026-12-06).
+	native_human_changes = list("reached_last_seen", "steps", "search_steps")
+
+/datum/bt_scenario/lost_sight/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
+	arena["victim"] = bt_parity_arena_human(turf_at(test, corner, 5, 5))
+	hook_counters(beast, arena)
+
+/datum/bt_scenario/lost_sight/sample(mob/living/simple_animal/beast, list/arena, list/metrics, elapsed)
+	var/mob/living/victim = arena["victim"]
+	var/atom/target = beast.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
+	if(isnull(metrics["first_target"]) && target)
+		metrics["first_target"] = elapsed
+	count_steps(beast, arena, metrics)
+	if(!arena["vanished_at"])
+		bt_parity_hurt(victim)
+		if(elapsed >= 4 SECONDS && !QDELETED(victim))
+			arena["last_seen"] = get_turf(victim)
+			arena["vanished_at"] = elapsed
+			victim.forceMove(locate(2, 2, victim.z))
+		return
+	var/since = elapsed - arena["vanished_at"]
+	if(isnull(metrics["lost_target"]) && !target)
+		metrics["lost_target"] = since
+	if(isnull(metrics["reached_last_seen"]) && get_turf(beast) == arena["last_seen"])
+		metrics["reached_last_seen"] = since
+		arena["steps_at_arrival"] = metrics["steps"]
+	if(!isnull(metrics["reached_last_seen"]))
+		metrics["search_steps"] = metrics["steps"] - arena["steps_at_arrival"]
+
+/datum/bt_scenario/lost_sight/finish(mob/living/simple_animal/beast, list/arena, list/metrics)
+	fill_unreached(metrics, list("first_target", "lost_target", "reached_last_seen"))
+	var/mob/living/carbon/human/victim = arena["victim"]
+	if(!QDELETED(victim))
+		victim.clear_important_client_contents()
+		qdel(victim)
+	return ..()
+
+/datum/bt_scenario/group_fight
+	name = "group fight"
+	kinds = list("human")
+	floors = list("first_target" = 3, "first_attack" = 4, "attacks" = 1, "damage" = 15, "steps" = 2, "mean_distance" = 0.5, "target_losses" = 1)
+
+/datum/bt_scenario/group_fight/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
+	arena["victim"] = bt_parity_arena_human(turf_at(test, corner, 7, 7))
+	for(var/offset in list(list(1, 3), list(3, 1)))
+		var/turf/ally_turf = turf_at(test, corner, offset[1], offset[2])
+		if(arena["side"] == "controller")
+#ifdef BT_PARITY_REFERENCE_SUBTREES
+			var/mob/living/ally = bt_parity_spawn_controller(arena["mob_type"], ally_turf)
+			ally.ai_controller?.replace_planning_subtrees(BT_PARITY_REFERENCE_SUBTREES)
+#else
+			bt_parity_spawn_controller(arena["mob_type"], ally_turf)
+#endif
+		else
+			var/ally_type = arena["mob_type"]
+			new ally_type(ally_turf)
+	hook_counters(beast, arena)
+
+/datum/bt_scenario/group_fight/sample(mob/living/simple_animal/beast, list/arena, list/metrics, elapsed)
+	var/mob/living/victim = arena["victim"]
+	if(isnull(metrics["first_target"]) && beast.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET))
+		metrics["first_target"] = elapsed
+	count_target_losses(beast, arena, metrics)
+	metrics["damage"] += bt_parity_hurt(victim)
+	metrics["distance_sum"] += get_dist(beast, victim)
+	metrics["samples"] += 1
+	count_steps(beast, arena, metrics)
+	read_counters(arena, metrics, elapsed)
+
+/datum/bt_scenario/group_fight/finish(mob/living/simple_animal/beast, list/arena, list/metrics)
+	fill_unreached(metrics, list("first_target", "first_attack"))
+	metrics["mean_distance"] = metrics["samples"] ? metrics["distance_sum"] / metrics["samples"] : 0
+	return ..()
+
+/datum/bt_scenario/two_victims
+	name = "two victims"
+	kinds = list("human")
+	floors = list("first_target" = 3, "first_attack" = 4, "attacks" = 1, "target_switches" = 1, "steps" = 2)
+
+/datum/bt_scenario/two_victims/setup(datum/unit_test/test, mob/living/simple_animal/beast, list/corner, list/arena)
+	arena["victim"] = bt_parity_arena_human(turf_at(test, corner, 5, 5))
+	arena["second_victim"] = bt_parity_arena_human(turf_at(test, corner, 7, 2))
+	hook_counters(beast, arena)
+
+/datum/bt_scenario/two_victims/sample(mob/living/simple_animal/beast, list/arena, list/metrics, elapsed)
+	var/atom/target = beast.ai_bb_get(BB_BASIC_MOB_CURRENT_TARGET)
+	if(isnull(metrics["first_target"]) && target)
+		metrics["first_target"] = elapsed
+	if(target && arena["last_target"] && target != arena["last_target"])
+		metrics["target_switches"] += 1
+	if(target)
+		arena["last_target"] = target
+	bt_parity_hurt(arena["victim"])
+	bt_parity_hurt(arena["second_victim"])
+	count_steps(beast, arena, metrics)
+	read_counters(arena, metrics, elapsed)
+
+/datum/bt_scenario/two_victims/finish(mob/living/simple_animal/beast, list/arena, list/metrics)
+	fill_unreached(metrics, list("first_target", "first_attack"))
+	if(isnull(metrics["target_switches"]))
+		metrics["target_switches"] = 0
+	var/mob/living/carbon/human/second = arena["second_victim"]
+	if(!QDELETED(second))
+		second.clear_important_client_contents()
+	return ..()

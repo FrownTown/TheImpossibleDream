@@ -22,6 +22,9 @@
 		to_wield = active
 	else if(inactive?.gripped_intents && !inactive.wielded)
 		to_wield = inactive
+	if(to_wield && to_wield == inactive && !active)
+		// Wielding needs the off hand free, so a two-hander held there has to move to the active hand first.
+		living_pawn.swap_hand()
 	if(to_wield)
 		to_wield.wield(living_pawn)
 	return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED

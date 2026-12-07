@@ -205,6 +205,9 @@ GLOBAL_LIST_EMPTY(bt_movements)
 			if(future_path && length(future_path) && future_path[length(future_path)] == get_turf(controller.current_movement_target))
 				controller.movement_path = future_path.Copy()
 				controller.clear_blackboard_key(future_path_blackboard_key)
+				if(isliving(movable_pawn))
+					var/mob/living/claimer = movable_pawn
+					claimer.ai_claim_path_end(controller.movement_path)
 				SEND_SIGNAL(controller.pawn, COMSIG_AI_PATH_SWAPPED, controller.movement_path)
 			else
 				generate_path = TRUE
@@ -241,7 +244,7 @@ GLOBAL_LIST_EMPTY(bt_movements)
 			COOLDOWN_START(controller, repath_cooldown, 0.3 SECONDS)
 			SSai.path_searches++
 			var/list/new_future_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
-				max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access())
+				max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access(), claimant = isliving(movable_pawn) ? movable_pawn : null)
 			if(QDELETED(controller))
 				return
 			if(length(new_future_path) && new_future_path[1] == get_turf(movable_pawn))
@@ -263,13 +266,16 @@ GLOBAL_LIST_EMPTY(bt_movements)
 		COOLDOWN_START(controller, repath_cooldown, 0.5 SECONDS)
 		SSai.path_searches++
 		var/list/new_path = bt_path_to(movable_pawn, controller.current_movement_target, TYPE_PROC_REF(/turf, Heuristic_cardinal_3d),
-			max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access())
+			max_path_distance + 1, max_path_distance + 1, minimum_distance, id=controller.get_access(), claimant = isliving(movable_pawn) ? movable_pawn : null)
 		if(QDELETED(controller))
 			return
 		controller.movement_path = new_path
 		if(length(controller.movement_path) && controller.movement_path[1] == get_turf(movable_pawn))
 			controller.movement_path.Cut(1, 2)
 		controller.clear_blackboard_key(future_path_blackboard_key)
+		if(isliving(movable_pawn))
+			var/mob/living/claimer = movable_pawn
+			claimer.ai_claim_path_end(controller.movement_path)
 		SEND_SIGNAL(controller.pawn, COMSIG_AI_PATH_GENERATED, controller.movement_path)
 /datum/bt_movement/astar
 	max_pathing_attempts = 4

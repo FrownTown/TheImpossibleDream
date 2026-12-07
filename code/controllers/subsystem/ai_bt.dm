@@ -175,38 +175,60 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 			continue
 		WakeUp(sleeper)
 // PATHFINDING CLAIM SYSTEM
-/datum/controller/subsystem/processing/ai/proc/hash_turf(turf/T)
-	if(!T)
-		return 0
-	var/hash = 5381
-	hash = (hash << 5) + hash + T.x
-	hash = (hash << 5) + hash + T.y
-	hash = (hash << 5) + hash + T.z
-	return hash & 0xFFFFFF
-
+// Each AI mob claims the tile its path ends on; AI pathing stops short of tiles other mobs have claimed so attackers spread around a target.
 /datum/controller/subsystem/processing/ai/proc/claim_turf(turf/T, mob/living/claimer)
 	if(!T || !claimer)
 		return
-	var/datum/weakref/weakclaimer = WEAKREF(claimer)
-	if(!weakclaimer)
+	if(claimer.ai_claimed_turf == T)
 		return
-	claimed_turfs[hash_turf(T)] = weakclaimer
+	release_claim(claimer)
+	var/datum/weakref/previous_ref = claimed_turfs[T]
+	var/mob/living/previous = previous_ref?.resolve()
+	if(previous && previous != claimer)
+		previous.ai_claimed_turf = null
+	claimed_turfs[T] = WEAKREF(claimer)
+	claimer.ai_claimed_turf = T
+	nav_mirror_claim(T, claimer)
 
-/datum/controller/subsystem/processing/ai/proc/unclaim_turf(turf/T, mob/living/claimer)
+/datum/controller/subsystem/processing/ai/proc/release_claim(mob/living/claimer)
+	var/turf/T = claimer?.ai_claimed_turf
 	if(!T)
 		return
-	claimed_turfs -= hash_turf(T)
+	claimer.ai_claimed_turf = null
+	var/datum/weakref/owner_ref = claimed_turfs[T]
+	var/mob/living/owner = owner_ref?.resolve()
+	if(!owner || owner == claimer)
+		claimed_turfs -= T
+	nav_mirror_release_claim(claimer)
 
 /datum/controller/subsystem/processing/ai/proc/turf_claimed_by(turf/T, mob/living/exclude)
 	if(!T)
 		return null
-	var/datum/weakref/weakclaimer = claimed_turfs[hash_turf(T)]
+	var/datum/weakref/weakclaimer = claimed_turfs[T]
 	if(!weakclaimer)
 		return null
 	var/mob/living/hardclaimer = weakclaimer.resolve()
 	if(hardclaimer && hardclaimer != exclude && !QDELETED(hardclaimer))
 		return hardclaimer
 	return null
+
+/// The tile this mob's current path ends on, as claimed in SSai.claimed_turfs.
+/mob/living/var/turf/ai_claimed_turf
+/mob/living/var/ai_claim_id
+GLOBAL_VAR_INIT(ai_claim_ids, 0)
+
+/// A stable number for this mob's claims in the Rust nav.
+/mob/living/proc/ai_claim_number()
+	if(!ai_claim_id)
+		GLOB.ai_claim_ids++
+		ai_claim_id = GLOB.ai_claim_ids
+	return ai_claim_id
+
+/// Claims the tile a freshly adopted path ends on.
+/mob/living/proc/ai_claim_path_end(list/path)
+	if(length(path))
+		SSai.claim_turf(path[length(path)], src)
+
 /mob/living/var/datum/spatial_grid_cell/bt_sleep_cell
 
 /// Per-tick cache of this mob's visibility scans (see ai_visibility_scan).

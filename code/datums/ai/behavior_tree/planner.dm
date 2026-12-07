@@ -145,6 +145,8 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 	recalculate_movement_delay()
 
 /datum/behavior_tree/node/parallel/root/Destroy()
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
 	if(planner)
 		if(pawn)
 			planner.UnpossessPawn(pawn)
@@ -154,6 +156,9 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 		ai_movement?.stop_moving_towards(src)
 		halt_movement()
 		planner = null
+	else if(native_tree && pawn)
+		native_tree.native_unpossess(pawn)
+	native_tree = null
 	pawn = null
 	return ..()
 
@@ -239,7 +244,7 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 		if(LAZYACCESS(planned_behaviors, current_behavior))
 			continue
 		var/list/arguments = list(src, FALSE)
-		var/list/stored_arguments = behavior_args[type]
+		var/list/stored_arguments = behavior_args[current_behavior.type]
 		if(stored_arguments)
 			arguments += stored_arguments
 		current_behavior.finish_action(arglist(arguments))
@@ -379,6 +384,8 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 		behavior.finish_action(arglist(arguments))
 
 /datum/behavior_tree/node/parallel/root/proc/CancelActions()
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
 	if(!LAZYLEN(current_behaviors))
 		return
 	for(var/bt_behavior/current_behavior as anything in current_behaviors)

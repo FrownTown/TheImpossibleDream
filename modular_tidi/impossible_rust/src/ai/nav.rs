@@ -6,6 +6,15 @@ const STRAIGHT_COST: f32 = 10.0;
 const Z_LEVEL_COST: f32 = 15.0;
 const BLOCKED: f32 = 10000.0;
 pub const MAX_EXPANSIONS: usize = 250_000;
+/// How much further than the first claimed tile in reach a search keeps looking for an unclaimed one (four straight steps).
+pub const CLAIM_FALLBACK_COST: f32 = 4.0 * STRAIGHT_COST;
+
+/// Stops a search at the first tile within `min_dist` (|dx|+|dy|+|dz|, as DM's Distance_cardinal_3d) that no other mob has claimed.
+pub struct StopRule<'a> {
+    pub min_dist: i32,
+    pub claims: &'a HashMap<u32, u32>,
+    pub claimer: u32,
+}
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct PathProfile {
@@ -240,7 +249,46 @@ pub fn find_path_avoiding(
     profile: &PathProfile,
     avoid: &HashSet<u32>,
 ) -> Vec<f32> {
+    find_path_stopping(mirror, sx, sy, sz, tx, ty, tz, max_cost, profile, avoid, None)
+}
+
+fn trace_path(nodes: &mut HashMap<u32, SearchNode>, end: u32) -> Vec<f32> {
     let mut out = Vec::new();
+    let mut reversed = Vec::new();
+    let mut walk = end;
+    loop {
+        reversed.push(walk);
+        let node = *nodes.entry(walk).or_default();
+        if !node.has_parent {
+            break;
+        }
+        walk = node.parent;
+        if reversed.len() > nodes.len() {
+            return out;
+        }
+    }
+    out.reserve(reversed.len() * 3);
+    for &step in reversed.iter().rev() {
+        out.extend_from_slice(&[key_x(step) as f32, key_y(step) as f32, key_z(step) as f32]);
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn find_path_stopping(
+    mirror: &GridMirror,
+    sx: i32,
+    sy: i32,
+    sz: i32,
+    tx: i32,
+    ty: i32,
+    tz: i32,
+    max_cost: f32,
+    profile: &PathProfile,
+    avoid: &HashSet<u32>,
+    stop: Option<&StopRule>,
+) -> Vec<f32> {
+    let out = Vec::new();
     if !mirror.in_bounds(sx, sy, sz) || !mirror.in_bounds(tx, ty, tz) {
         return out;
     }
@@ -256,6 +304,7 @@ pub fn find_path_avoiding(
 
     let mut expansions = 0usize;
     let mut neighbors = [0u32; 10];
+    let mut fallback: Option<(u32, f32)> = None;
     while !open.is_empty() {
         let current = open.top().key;
         open.pop();
@@ -268,29 +317,33 @@ pub fn find_path_avoiding(
         let current_cost = current_node.cost;
 
         if current == goal {
-            let mut reversed = Vec::new();
-            let mut walk = current;
-            loop {
-                reversed.push(walk);
-                let node = *nodes.entry(walk).or_default();
-                if !node.has_parent {
-                    break;
-                }
-                walk = node.parent;
-                if reversed.len() > nodes.len() {
-                    return out;
+            return trace_path(&mut nodes, current);
+        }
+        if let Some(rule) = stop {
+            let (cx, cy, cz) = (key_x(current), key_y(current), key_z(current));
+            if (cx - tx).abs() + (cy - ty).abs() + (cz - tz).abs() <= rule.min_dist {
+                match rule.claims.get(&current) {
+                    Some(&owner) if owner != rule.claimer => {
+                        if fallback.is_none() {
+                            fallback = Some((current, current_cost));
+                        }
+                    }
+                    _ => return trace_path(&mut nodes, current),
                 }
             }
-            out.reserve(reversed.len() * 3);
-            for &step in reversed.iter().rev() {
-                out.extend_from_slice(&[key_x(step) as f32, key_y(step) as f32, key_z(step) as f32]);
+            if let Some((claimed, claimed_cost)) = fallback {
+                if current_cost > claimed_cost + CLAIM_FALLBACK_COST {
+                    return trace_path(&mut nodes, claimed);
+                }
             }
-            return out;
         }
 
         expansions += 1;
         if expansions > MAX_EXPANSIONS {
-            return out;
+            return match fallback {
+                Some((claimed, _)) => trace_path(&mut nodes, claimed),
+                None => out,
+            };
         }
 
         let (cx, cy, cz) = (key_x(current), key_y(current), key_z(current));
@@ -309,6 +362,10 @@ pub fn find_path_avoiding(
                 }
                 let candidate = key(nx, ny, cz);
                 if candidate != goal && avoid.contains(&candidate) {
+                    continue;
+                }
+                // Stopping short means standing next to the target, never on its tile.
+                if candidate == goal && stop.is_some_and(|rule| rule.min_dist > 0) {
                     continue;
                 }
                 neighbors[neighbor_count] = candidate;
@@ -352,5 +409,8 @@ pub fn find_path_avoiding(
             });
         }
     }
-    out
+    match fallback {
+        Some((claimed, _)) => trace_path(&mut nodes, claimed),
+        None => out,
+    }
 }

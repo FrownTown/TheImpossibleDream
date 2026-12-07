@@ -89,6 +89,8 @@ have ways of interacting with a specific atom and control it. They posses a blac
 	PossessPawn(new_pawn)
 
 /datum/ai_controller/Destroy(force)
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
 	UnpossessPawn(FALSE)
 	our_cells = null
 	inventory_component = null
@@ -612,7 +614,7 @@ have ways of interacting with a specific atom and control it. They posses a blac
 		if(LAZYACCESS(planned_behaviors, current_behavior))
 			continue
 		var/list/arguments = list(src, FALSE)
-		var/list/stored_arguments = behavior_args[type]
+		var/list/stored_arguments = behavior_args[current_behavior.type]
 		if(stored_arguments)
 			arguments += stored_arguments
 		current_behavior.finish_action(arglist(arguments))
@@ -727,6 +729,8 @@ have ways of interacting with a specific atom and control it. They posses a blac
 		behavior.finish_action(arglist(arguments))
 
 /datum/ai_controller/proc/CancelActions()
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
 	if(!LAZYLEN(current_behaviors))
 		return
 	for(var/datum/ai_behavior/current_behavior as anything in current_behaviors)
