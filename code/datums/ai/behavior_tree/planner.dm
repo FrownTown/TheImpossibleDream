@@ -158,6 +158,10 @@ GLOBAL_LIST_EMPTY(bt_subtrees)
 		planner = null
 	else if(native_tree && pawn)
 		native_tree.native_unpossess(pawn)
+	for(var/key in blackboard)
+		var/datum/native_find_watch/watch = blackboard[key]
+		if(istype(watch))
+			qdel(watch)
 	native_tree = null
 	pawn = null
 	return ..()

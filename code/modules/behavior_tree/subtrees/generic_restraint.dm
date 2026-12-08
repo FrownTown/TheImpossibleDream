@@ -1,14 +1,9 @@
 /datum/behavior_tree/node/subtree/generic_break_restraints/SelectBehaviors(datum/behavior_tree/node/parallel/root/controller, seconds_per_tick)
 	var/mob/living/carbon/living_pawn = controller.pawn
-	if(!isliving(living_pawn))
+	if(!iscarbon(living_pawn) || !living_pawn.npc_break_restraints_wanted(seconds_per_tick))
 		return
-
-	if(!living_pawn.handcuffed && !living_pawn.legcuffed)
-		return
-
-	if(SPT_PROB(50, seconds_per_tick))
-		controller.queue_behavior(/bt_behavior/break_restraints)
-		return SUBTREE_RETURN_FINISH_PLANNING
+	controller.queue_behavior(/bt_behavior/break_restraints)
+	return SUBTREE_RETURN_FINISH_PLANNING
 
 
 /bt_behavior/break_restraints
@@ -18,14 +13,4 @@
 
 /bt_behavior/break_restraints/perform(seconds_per_tick, datum/behavior_tree/node/parallel/root/controller)
 	var/mob/living/carbon/living_pawn = controller.pawn
-	if(living_pawn.incapacitated(ignore_restraints = TRUE))
-		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
-	if(!living_pawn.handcuffed && !living_pawn.legcuffed)
-		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
-
-	if(living_pawn.handcuffed)
-		living_pawn.cuff_resist(living_pawn.handcuffed)
-	else if(living_pawn.legcuffed)
-		living_pawn.cuff_resist(living_pawn.legcuffed)
-
-	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
+	return AI_BEHAVIOR_DELAY | (living_pawn.npc_break_restraints() ? AI_BEHAVIOR_SUCCEEDED : AI_BEHAVIOR_FAILED)

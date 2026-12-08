@@ -4,14 +4,9 @@
 
 /datum/ai_planning_subtree/basic_melee_attack_subtree/human_npc/SelectBehaviors(datum/ai_controller/controller, delta_time)
 	var/mob/living/carbon/human/pawn = controller.pawn
-	if(istype(pawn))
-		// If we're disarmed and a weapon is reachable nearby, skip melee planning so find_weapon
-		// can run (it's the next subtree). Otherwise we'd just punch the target empty-handed forever.
-		if(!ai_npc_has_weapon(pawn))
-			for(var/obj/item/rogueweapon/nearby_weapon in view(7, pawn))
-				if(!isturf(nearby_weapon.loc))
-					continue
-				return
+	// Planning goes on to find_weapon, the next subtree, rather than punching empty-handed forever.
+	if(istype(pawn) && pawn.npc_melee_waits_for_weapon())
+		return
 	return ..()
 
 /datum/ai_behavior/basic_melee_attack/human_npc

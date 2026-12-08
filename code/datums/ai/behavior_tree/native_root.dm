@@ -60,7 +60,9 @@
 	next_move_tick += next_move_delay
 
 /datum/behavior_tree/node/parallel/root/proc/native_nudge_target_scan()
-	blackboard[BB_NATIVE_SCAN_READY_AT] = world.time
+	// A controller nudge only shortens the cooldown of a scan it already ran, so it cannot pull the first scan forward.
+	if(blackboard[BB_NATIVE_SCANNED])
+		blackboard[BB_NATIVE_SCAN_READY_AT] = world.time
 
 /datum/behavior_tree/node/parallel/root/proc/native_target_in_leash(atom/movement_target)
 	if(!movement_target || get_dist_3d(pawn, movement_target) <= max_target_distance)

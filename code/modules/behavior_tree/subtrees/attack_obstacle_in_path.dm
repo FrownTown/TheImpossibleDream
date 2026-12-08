@@ -70,7 +70,8 @@
 	if (!next_step.is_blocked_turf(exclude_mobs = TRUE, source_atom = controller.pawn))
 		return FALSE
 
-	for (var/obj/object as anything in next_step.contents)
+	// Typed iteration, not as anything, so mobs standing on the blocked tile are never bashed as obstacles.
+	for (var/obj/object in next_step.contents)
 		if (!can_smash_object(basic_mob, object))
 			continue
 		// [SURREALIS-ADD] - VRCOMBAT

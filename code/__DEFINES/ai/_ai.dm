@@ -161,11 +161,16 @@
 #define BB_INVENTORY_DIRTY		"inventory_dirty"		// bool, triggers reappraisal
 #define BB_HELD_CONSUMABLE		"held_consumable"		// item we pulled out to use
 #define BB_THROW_WINDUP_UNTIL	"throw_windup_until"	// world.time the drawn throwable may be loosed (NPC holds it visibly until then)
+#define BB_KICK_COOLDOWN			"bb_kick_cooldown"
+#define BB_GRAB_REACTION_AT		"bb_grab_reaction_at"
+#define BB_GRAB_REACTION_GRABBER	"bb_grab_reaction_grabber"
 #define BB_TARGET_ZONE_OVERRIDE	"bb_target_override"
 #define BB_FORCED_ATTACK_ZONE	"bb_forced_attack_zone"
 #define BB_LOOT_TARGET "loot_target"
 #define BB_LOOT_BLACKLIST "loot_blacklist"
 #define BB_LOOT_NEXT_SCAN "loot_next_scan"
+/// What npc_loot_pick_up returns when no inventory container has room for the item.
+#define NPC_LOOT_NO_ROOM -1
 #define BB_MUG_DEMAND_ELAPSED "mug_elapsed_time"
 #define BB_MUG_TARGET "mug_target"
 #define BB_MUG_TARGET_ITEM "mug_rootbeer"

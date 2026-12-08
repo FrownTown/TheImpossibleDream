@@ -72,6 +72,7 @@
 #define AIBLK_TARGET_LOST_TIMER 5539341
 #define AIBLK_HIBERNATION_TIMER 2991736
 #define BB_NATIVE_SCAN_READY_AT "native_scan_ready_at"
+#define BB_NATIVE_SCANNED "native_scanned"
 #define BB_NATIVE_MELEE_READY_AT "native_melee_ready_at"
 #define BB_NATIVE_SWING_AT "native_swing_at"
 #define BB_NATIVE_SWING_TURF "native_swing_turf"
@@ -84,6 +85,9 @@
 #define BB_NATIVE_REPATH_READY_AT "native_repath_ready_at"
 #define BB_NATIVE_BASIC_FAILS "native_basic_fails"
 #define BB_NATIVE_PATH_ATTEMPTS "native_path_attempts"
+#define BB_NATIVE_ENGAGE_AT "native_engage_at"
+#define BB_NATIVE_LEAP_TICK "native_leap_tick"
+#define BB_NATIVE_MOVE_GOAL "native_move_goal"
 #define BB_NATIVE_FLEE_TO "native_flee_to"
 #define BT_PASS_DEFERRED 2
 #define BB_NATIVE_TARGET_UNPLANNED "native_target_unplanned"

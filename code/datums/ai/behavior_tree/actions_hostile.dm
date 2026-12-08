@@ -92,11 +92,16 @@
 	blackboard -= BB_NATIVE_TARGET_UNPLANNED
 
 /datum/behavior_tree/node/decorator/service/aggro_scan/service_tick(mob/living/npc, list/blackboard)
+	npc.ai_root?.native_tree?.native_before_scan(npc, blackboard)
 	if((blackboard[BB_NATIVE_SCAN_READY_AT] || 0) > world.time)
 		return FALSE
 	var/datum/behavior_tree/node/parallel/root/root = npc.ai_root
+	if(root.native_tree?.native_scan_blocked(npc, blackboard))
+		return FALSE
 	var/result = native_find_aggro_target(npc, root, blackboard)
+	// The controller's scan cooldown runs from the scan itself and its behaviour stays queued between passes, so rescans come exactly 2 s apart, not on a pass.
 	blackboard[BB_NATIVE_SCAN_READY_AT] = world.time + 2 SECONDS
+	blackboard[BB_NATIVE_SCANNED] = TRUE
 	if(result != NODE_SUCCESS || QDELETED(npc))
 		return FALSE
 	npc.cmode = TRUE
@@ -464,7 +469,8 @@
 	if(!next_step.is_blocked_turf(exclude_mobs = TRUE, source_atom = user))
 		return FALSE
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
-	for(var/obj/object as anything in next_step.contents)
+	// Typed iteration, not as anything, so mobs standing on the blocked tile are never bashed as obstacles.
+	for(var/obj/object in next_step.contents)
 		if(!can_smash_object(user, object))
 			continue
 		root.set_blackboard_key(BB_OBSTACLE_BASH_TARGET, blackboard[BB_BASIC_MOB_CURRENT_TARGET])
@@ -498,6 +504,7 @@
 	var/field_range = 7
 	var/watches_corpses = FALSE
 	var/watches_food = FALSE
+	var/watches_weapons = FALSE
 
 /bt_action/native_find/evaluate(mob/living/user, atom/target, list/blackboard)
 	if(!wants_search(user, blackboard))
@@ -600,6 +607,7 @@
 	return checking != user && length(foods) && is_type_in_typecache(checking, foods)
 
 GLOBAL_REAL_VAR(native_find_corpse_watches) = 0
+GLOBAL_REAL_VAR(native_find_weapon_watches) = 0
 GLOBAL_REAL_VAR(list/native_find_food_types) = list()
 GLOBAL_REAL_VAR(list/native_find_watches_by_z) = list()
 GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
@@ -649,7 +657,7 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	native_find_entered(source, arrived)
 
 /proc/native_find_entered(turf/location, atom/movable/arrived)
-	if(!native_find_food_types[arrived.type])
+	if(!native_find_food_types[arrived.type] && !(native_find_weapon_watches && isitem(arrived)))
 		if(!native_find_corpse_watches || !isliving(arrived))
 			return
 		var/mob/living/arrived_mob = arrived
@@ -679,6 +687,7 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	var/chunk_z = 0
 	var/inner_valid = FALSE
 	var/counts_corpses = FALSE
+	var/counts_weapons = FALSE
 	var/list/counted_foods
 
 /datum/native_find_watch/New(mob/living/new_host, new_range, bt_action/native_find/new_finder, datum/behavior_tree/node/parallel/root/new_root)
@@ -690,6 +699,9 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	if(finder.watches_corpses)
 		counts_corpses = TRUE
 		native_find_corpse_watches++
+	if(finder.watches_weapons)
+		counts_weapons = TRUE
+		native_find_weapon_watches++
 	if(finder.watches_food)
 		count_foods(target_root?.blackboard?[BB_BASIC_FOODS])
 		RegisterSignal(host, COMSIG_AI_BLACKBOARD_KEY_SET(BB_BASIC_FOODS), PROC_REF(on_foods_set))
@@ -705,6 +717,8 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	move_coverage(null)
 	if(counts_corpses)
 		native_find_corpse_watches--
+	if(counts_weapons)
+		native_find_weapon_watches--
 	uncount_foods()
 	if(target_root?.blackboard && finder)
 		target_root.blackboard -= BB_NATIVE_SEARCH_FIELD(finder.type)

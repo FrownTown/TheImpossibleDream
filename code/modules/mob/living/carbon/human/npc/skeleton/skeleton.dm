@@ -147,6 +147,7 @@ GLOBAL_LIST_INIT(skeleton_aggro, list(
 	*/
 	if(skel_fragile)
 		ADD_TRAIT(src, TRAIT_BRITTLE, TRAIT_GENERIC)
+		ADD_TRAIT(src, TRAIT_SHATTER_KILL, TRAIT_GENERIC)
 	else
 	// [/SURREALIS-EDIT]
 		ADD_TRAIT(src, TRAIT_SELF_SUSTENANCE, TRAIT_GENERIC) // If not fragile, then you're summoned by a real antag

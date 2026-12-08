@@ -78,7 +78,8 @@
 	var/list/goap_actions_cache
 */
 /mob/living/proc/init_ai_root(typepath)
-	if(GLOB.bt_human_native && GLOB.bt_human_native_trees[typepath])
+	// A native brain stays native when an upgrade such as an NPC archetype swaps its tree.
+	if((GLOB.bt_human_native || ai_root?.native_tree) && GLOB.bt_human_native_trees[typepath])
 		typepath = GLOB.bt_human_native_trees[typepath]
 	if(ai_root)
 		if(ai_root.tree_typepath == typepath)

@@ -57,7 +57,7 @@ GLOBAL_LIST_INIT(npc_weakpoint_zone_weights, list(
 			swap_hand()
 	else if(istype(held_item, /obj/item/gun))
 		if(ai_bb_get(BB_ARCHER_NPC_STASHED_WEAPON))
-			_restore_stashed_weapon(ai_controller || ai_root, src)
+			_restore_stashed_weapon(src)
 	else if(!isweapon(held_item))
 		swap_hand()
 		if(belt)
