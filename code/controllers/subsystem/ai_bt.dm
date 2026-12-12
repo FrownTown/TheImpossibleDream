@@ -30,8 +30,8 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 		GLOB.ai_init_queue |= M
 		return
 
-	if(M?.ai_root?.planner || M?.ai_root?.converted_from)
-		M.ai_root.start_planner()
+	if(M?.ai_root?.converted_from)
+		M.ai_root.start_brain()
 		return
 
 	if(M && M.ai_root && !sleeping_mobs[M]) // Only register if it's not already sleeping.
@@ -43,7 +43,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 		M.ai_root.next_move_tick = world.time + M.ai_root.next_move_delay
 		GLOB.npc_list |= M
 
-/datum/controller/subsystem/processing/ai/proc/native_status_changed(mob/living/M, new_status)
+/datum/controller/subsystem/processing/ai/proc/status_changed(mob/living/M, new_status)
 	switch(new_status)
 		if(AI_STATUS_ON)
 			sleeping_mobs -= M
@@ -57,7 +57,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 			active_mobs -= M
 			sleeping_mobs[M] = TRUE
 		if(AI_STATUS_OFF)
-			M.ai_root.native_cancel_actions()
+			M.ai_root.cancel_actions()
 			active_mobs -= M
 			sleeping_mobs -= M
 			SSspatial_grid.remove_ai_sleeper(M)
@@ -67,7 +67,7 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 		return
 	GLOB.ai_init_queue -= M
 	if(M.ai_root?.converted_from)
-		M.ai_root.stop_planner()
+		M.ai_root.stop_brain()
 
 	active_mobs -= M
 	sleeping_mobs -= M
@@ -123,7 +123,8 @@ PROCESSING_SUBSYSTEM_DEF(ai)
 		// Check if enough time has passed for the mob to think/move again.
 		if(current_time >= M.ai_root.next_think_tick || M.ai_root.running_node || (length(M.ai_root.path) && current_time >= M.ai_root.next_move_tick))
 			if(M.ai_root.converted_from)
-				if(!M.ai_root.running_node && M.ai_root.should_idle())
+				var/datum/behavior_tree/node/action/running = M.ai_root.running_node
+				if((!running || (istype(running) && running.my_action.idle)) && M.ai_root.should_idle())
 					M.ai_root.set_ai_status(AI_STATUS_IDLE)
 					continue
 			else if(!(M.ai_root.ai_flags & (AI_FLAG_PERSISTENT|AI_FLAG_ASSUMEDIRECTCONTROL|AI_FLAG_FORCESLEEP)))

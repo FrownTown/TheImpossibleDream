@@ -4,7 +4,7 @@
 	var/can_idle = TRUE
 	interesting_dist = AI_DEFAULT_INTERESTING_DIST
 
-/datum/behavior_tree/node/parallel/root/proc/start_planner()
+/datum/behavior_tree/node/parallel/root/proc/start_brain()
 	if(ai_status || QDELETED(pawn))
 		return
 	if(!continue_processing_when_client && pawn.client)
@@ -24,45 +24,24 @@
 
 	RegisterSignal(pawn, COMSIG_MOVABLE_MOVED, PROC_REF(update_grid))
 
-/datum/behavior_tree/node/parallel/root/proc/stop_planner()
+/datum/behavior_tree/node/parallel/root/proc/stop_brain()
 	if(pawn)
 		UnregisterSignal(pawn, list(COMSIG_MOVABLE_Z_CHANGED, COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_MOB_STATCHANGE, COMSIG_MOVABLE_MOVED))
 	if(ai_status)
-		if(planner)
-			GLOB.planners_by_status[ai_status] -= src
-		stop_previous_processing()
 		ai_status = null
 	our_cells = null
+	STOP_PROCESSING(SSidle_ai_behaviors, src)
 
 /datum/behavior_tree/node/parallel/root/proc/set_ai_status(new_ai_status)
 	if(ai_status == new_ai_status)
 		return FALSE
-	if(!planner)
-		ai_status = new_ai_status
-		SSai.native_status_changed(pawn, new_ai_status)
-		return TRUE
-	if(ai_status)
-		GLOB.planners_by_status[ai_status] -= src
-	stop_previous_processing()
 	ai_status = new_ai_status
-	GLOB.planners_by_status[new_ai_status] += src
-	switch(ai_status)
-		if(AI_STATUS_ON)
-			START_PROCESSING(SSai_behaviors, src)
-		if(AI_STATUS_IDLE)
-			START_PROCESSING(SSidle_ai_behaviors, src)
-		if(AI_STATUS_OFF)
-			CancelActions()
-			halt_movement()
-
-/datum/behavior_tree/node/parallel/root/proc/stop_previous_processing()
-	if(!planner)
-		return
-	switch(ai_status)
-		if(AI_STATUS_ON)
-			STOP_PROCESSING(SSai_behaviors, src)
-		if(AI_STATUS_IDLE)
-			STOP_PROCESSING(SSidle_ai_behaviors, src)
+	SSai.status_changed(pawn, new_ai_status)
+	if(ai_status == AI_STATUS_IDLE && idle_walk_chance)
+		START_PROCESSING(SSidle_ai_behaviors, src)
+	else
+		STOP_PROCESSING(SSidle_ai_behaviors, src)
+	return TRUE
 
 /datum/behavior_tree/node/parallel/root/proc/reset_ai_status()
 	set_ai_status(get_expected_ai_status())
@@ -128,8 +107,6 @@
 /datum/behavior_tree/node/parallel/root/proc/update_grid(datum/source, datum/spatial_grid_cell/new_cell)
 	SIGNAL_HANDLER
 	set_new_cells()
-	if(planner && current_movement_target)
-		check_target_max_distance()
 
 /datum/behavior_tree/node/parallel/root/proc/on_client_enter(datum/source, atom/target)
 	SIGNAL_HANDLER

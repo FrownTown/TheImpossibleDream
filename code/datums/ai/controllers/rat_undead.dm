@@ -1,4 +1,3 @@
-#define BB_RAT_SUMMON_READY "rat_summon_ready"
 
 /datum/ai_controller/rat/undead
 	ai_movement = /datum/ai_movement/hybrid_pathing
@@ -77,4 +76,3 @@
 
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
 
-#undef BB_RAT_SUMMON_READY

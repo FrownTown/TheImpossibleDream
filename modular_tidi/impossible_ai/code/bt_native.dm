@@ -52,6 +52,15 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 		if(!action_node.my_action)
 			return FALSE
 		kind = BT_VM_ACTION
+		switch(action_node.my_action.type)
+			if(/bt_action/has_current_target)
+				kind = BT_VM_CONDITION
+				first_param = BT_VM_CONDITION_HAS_TARGET
+				second_param = action_node.invert ? 1 : 0
+			if(/bt_action/fleeing)
+				kind = BT_VM_CONDITION
+				first_param = BT_VM_CONDITION_FLEEING
+				second_param = action_node.invert ? 1 : 0
 	else if(istype(node, /datum/behavior_tree/node/selector))
 		var/datum/behavior_tree/node/selector/selector = node
 		kind = BT_VM_SELECTOR
@@ -287,10 +296,19 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 	if(isanimal(owner))
 		var/mob/living/simple_animal/animal = owner
 		food = animal.food
-	return list(owner_turf.x, owner_turf.y, owner_turf.z, round(1000 * owner.health / max(1, owner.maxHealth)), pain, food, bt_vm_target_token, target_turf ? target_turf.x : 0, target_turf ? target_turf.y : 0, target_turf ? target_turf.z : 0)
+	return list(owner_turf.x, owner_turf.y, owner_turf.z, round(1000 * owner.health / max(1, owner.maxHealth)), pain, food, bt_vm_target_token, target_turf ? target_turf.x : 0, target_turf ? target_turf.y : 0, target_turf ? target_turf.z : 0, bt_vm_flags())
+
+/datum/behavior_tree/node/parallel/root/proc/bt_vm_flags()
+	. = 0
+	if(!QDELETED(blackboard[BB_BASIC_MOB_CURRENT_TARGET]))
+		. |= BT_VM_FLAG_TARGET_LIVE
+	if(blackboard[AIBLK_TARGET_UNPLANNED])
+		. |= BT_VM_FLAG_TARGET_UNPLANNED
+	if(blackboard[BB_BASIC_MOB_FLEEING])
+		. |= BT_VM_FLAG_FLEEING
 
 /datum/behavior_tree/node/parallel/root/run_main_pass(mob/living/npc, atom/pass_target, list/pass_blackboard)
-	if(planner || bt_vm_disabled || !bt_vm_live() || !get_turf(npc))
+	if(bt_vm_disabled || !bt_vm_live() || !get_turf(npc))
 		return ..()
 	if(!bt_vm_id && !bt_vm_register(npc))
 		return ..()
@@ -315,7 +333,7 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 			var/node_id = step[index]
 			switch(step[index + 1])
 				if(BT_VM_INTENT_DONE)
-					blackboard -= BB_NATIVE_TARGET_UNPLANNED
+					blackboard -= AIBLK_TARGET_UNPLANNED
 					return
 				if(BT_VM_INTENT_CLEAR_PATH)
 					npc.clear_ai_path()
@@ -333,9 +351,9 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 			return
 		if(awaited_node < 0)
 			break
-		step = call_ext(IMPOSSIBLE_RUST, "byond:bt_vm_resume")(mob_id, world.time, awaited_node, result)
+		step = call_ext(IMPOSSIBLE_RUST, "byond:bt_vm_resume")(mob_id, world.time, awaited_node, result, bt_vm_flags())
 		SSai.bt_vm_steps++
-	blackboard -= BB_NATIVE_TARGET_UNPLANNED
+	blackboard -= AIBLK_TARGET_UNPLANNED
 	impossible_ai_check(step, "bt_vm_pass")
 	bt_vm_disabled = TRUE
 	bt_vm_forget()
@@ -350,7 +368,7 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 		return BT_VM_SERVICE_SUCCESS
 	var/atom/new_target = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
 	if(new_target && new_target != previous_target)
-		blackboard[BB_NATIVE_TARGET_UNPLANNED] = TRUE
+		blackboard[AIBLK_TARGET_UNPLANNED] = TRUE
 	return BT_VM_SERVICE_CONTINUE
 
 /datum/controller/subsystem/processing/ai/run_deferred_passes()
@@ -372,10 +390,10 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 			var/node_id = step[index + 1]
 			switch(step[index + 2])
 				if(BT_VM_INTENT_DONE)
-					root.blackboard -= BB_NATIVE_TARGET_UNPLANNED
+					root.blackboard -= AIBLK_TARGET_UNPLANNED
 					root.finish_main_pass(root.deferred_previous)
 				if(BT_VM_INTENT_ERROR)
-					root.blackboard -= BB_NATIVE_TARGET_UNPLANNED
+					root.blackboard -= AIBLK_TARGET_UNPLANNED
 					root.bt_vm_disabled = TRUE
 					root.bt_vm_forget()
 					root.finish_main_pass(root.deferred_previous)
@@ -387,12 +405,12 @@ GLOBAL_LIST_EMPTY(bt_vm_tree_ids)
 					var/datum/behavior_tree/node/action/action_node = root.bt_vm_nodes[node_id + 1]
 					var/result = action_node.evaluate(owner, root.target, root.blackboard)
 					if(!QDELETED(owner) && owner.ai_root == root && root.bt_vm_id == mob_id)
-						results.Add(mob_id, node_id, result)
+						results.Add(mob_id, node_id, result, root.bt_vm_flags())
 				if(BT_VM_INTENT_SERVICE)
 					var/datum/behavior_tree/node/decorator/service/service = root.bt_vm_nodes[node_id + 1]
 					var/service_result = service.vm_service_enter(owner, root.blackboard)
 					if(!QDELETED(owner) && owner.ai_root == root && root.bt_vm_id == mob_id)
-						results.Add(mob_id, node_id, service_result)
+						results.Add(mob_id, node_id, service_result, root.bt_vm_flags())
 		if(!length(results))
 			return
 		step = call_ext(IMPOSSIBLE_RUST, "byond:bt_vm_resume_many")(now, results)

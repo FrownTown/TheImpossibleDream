@@ -26,7 +26,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/dragon
+	bt_tree = /datum/behavior_tree/node/selector/dragon_tree
 	limb_destroyer = TRUE
 
 	STACON = 20

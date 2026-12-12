@@ -1,6 +1,6 @@
 /mob/living/carbon/human/species/human/northern/conjured_champion
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc/melee
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree/melee
 	d_intent = INTENT_PARRY
 	faction = list(FACTION_NEUTRAL)
 	ambushable = FALSE
@@ -57,11 +57,11 @@
 			outfit_champion(new /datum/outfit/job/roguetown/conjured_champion/swordsman)
 			def_intent_change(INTENT_PARRY)
 		if("archer")
-			upgrade_ai_controller(/datum/ai_controller/human_npc/archer)
+			upgrade_ai_tree(/datum/behavior_tree/node/selector/human_npc_tree/archer)
 			outfit_champion(new /datum/outfit/job/roguetown/conjured_champion/archer)
 			def_intent_change(INTENT_DODGE)
 		if("xbowman")
-			upgrade_ai_controller(/datum/ai_controller/human_npc/archer)
+			upgrade_ai_tree(/datum/behavior_tree/node/selector/human_npc_tree/archer)
 			outfit_champion(new /datum/outfit/job/roguetown/conjured_champion/xbowman)
 			def_intent_change(INTENT_DODGE)
 		if("greataxeman")
@@ -95,7 +95,7 @@
 			outfit_champion(new /datum/outfit/job/roguetown/conjured_champion/doppelsoldner/partizan)
 			def_intent_change(INTENT_PARRY)
 		if("dopp_xbow")
-			upgrade_ai_controller(/datum/ai_controller/human_npc/archer)
+			upgrade_ai_tree(/datum/behavior_tree/node/selector/human_npc_tree/archer)
 			outfit_champion(new /datum/outfit/job/roguetown/conjured_champion/doppelsoldner/xbow)
 			def_intent_change(INTENT_DODGE)
 		else

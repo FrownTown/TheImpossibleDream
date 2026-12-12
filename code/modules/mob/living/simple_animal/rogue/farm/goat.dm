@@ -107,7 +107,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/generic/goat //slightly more agressive retaliation
+	bt_tree = /datum/behavior_tree/node/selector/generic_goat_tree //slightly more agressive retaliation
 	move_base_delay = MOVEMENT_DELAY_SLOW
 
 /mob/living/simple_animal/hostile/retaliate/rogue/goat/tame
@@ -261,7 +261,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/generic
+	bt_tree = /datum/behavior_tree/node/selector/generic_tree
 	move_base_delay = MOVEMENT_DELAY_SLOW
 
 /mob/living/simple_animal/hostile/retaliate/rogue/goatmale/tame

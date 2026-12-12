@@ -9,7 +9,7 @@ GLOBAL_LIST_INIT(zizoconstruct_aggro, world.file2list("strings/rt/zconstructaggr
 	var/zc_outfit = /datum/outfit/job/roguetown/human/species/construct/metal/zizoconstruct
 	ambushable = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	cmode = 1
 	setparrytime = 30
 	a_intent = INTENT_HELP

@@ -7,6 +7,7 @@ SUBSYSTEM_DEF(nav)
 	var/live = FALSE
 	var/mirror_loaded = FALSE
 	var/native_paths = TRUE
+	var/paths_async = 0
 	var/grid_levels = 0
 	var/load_z = 1
 	var/load_y = 1
@@ -30,7 +31,7 @@ SUBSYSTEM_DEF(nav)
 	else if(!mirror_loaded)
 		msg += "loading z=[load_z] y=[load_y]"
 	else
-		msg += "[native_paths ? "ON" : "MIRROR ONLY"]|dirty:[length(dirty_turfs)]|served:[paths_served]|fallback:[paths_fallback]|stale:[audit_mismatches]"
+		msg += "[native_paths ? "ON" : "MIRROR ONLY"]|dirty:[length(dirty_turfs)]|served:[paths_served]|async:[paths_async]|fallback:[paths_fallback]|stale:[audit_mismatches]"
 	return ..()
 
 /datum/controller/subsystem/nav/proc/z_links()

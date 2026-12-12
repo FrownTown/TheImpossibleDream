@@ -1,4 +1,4 @@
-// Human NPC techniques shared by the human_npc controller, its planner twin and the native human tree.
+// Human NPC techniques shared by the human_npc controller and the human tree.
 
 #define KICK_COOLDOWN				(20 SECONDS)
 #define KICK_WALLED_CHANCE			30	// target backed against a wall

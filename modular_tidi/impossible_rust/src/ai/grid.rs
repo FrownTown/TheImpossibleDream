@@ -43,14 +43,14 @@ pub enum Annotation {
 
 const ANNOTATION_KINDS: usize = 1;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Plane {
     cells: Vec<u8>,
     edges: Vec<u8>,
     annotations: [HashMap<u32, u16>; ANNOTATION_KINDS],
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct GridMirror {
     width: i32,
     height: i32,

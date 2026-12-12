@@ -23,7 +23,7 @@
 	can_have_ai = FALSE
 
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/assassin
+	bt_tree = /datum/behavior_tree/node/selector/assassin_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_10
 	var/next_blink = 0
 	var/blink_cooldown = 5 SECONDS
@@ -72,7 +72,7 @@
 	STAPER = 20
 
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/assassin/ancient
+	bt_tree = /datum/behavior_tree/node/selector/assassin_ancient_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_23
 	attack_sound = list('sound/mobs/abyssal/abyssal_attack.ogg','sound/mobs/abyssal/abyssal_attack2.ogg')
 
@@ -223,13 +223,13 @@
 /mob/living/simple_animal/hostile/rogue/dreamfiend/unbound
 	attack_sound = list('sound/mobs/abyssal/abyssal_attack.ogg','sound/mobs/abyssal/abyssal_attack2.ogg')
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/dreamfiend_unbound
+	bt_tree = /datum/behavior_tree/node/selector/dreamfiend_unbound_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_10
 
 /mob/living/simple_animal/hostile/rogue/dreamfiend/major/unbound
 	attack_sound = list('sound/mobs/abyssal/abyssal_attack.ogg','sound/mobs/abyssal/abyssal_attack2.ogg')
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/dreamfiend_unbound
+	bt_tree = /datum/behavior_tree/node/selector/dreamfiend_unbound_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_10
 
 /mob/living/simple_animal/hostile/rogue/dreamfiend/major/unbound/death()
@@ -244,5 +244,5 @@
 /mob/living/simple_animal/hostile/rogue/dreamfiend/ancient/unbound
 	attack_sound = list('sound/mobs/abyssal/abyssal_attack.ogg','sound/mobs/abyssal/abyssal_attack2.ogg')
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/dreamfiend_unbound_ancient
+	bt_tree = /datum/behavior_tree/node/selector/dreamfiend_unbound_ancient_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_10

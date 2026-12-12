@@ -38,7 +38,7 @@
 	threat_point = THREAT_LEGENDARY
 	race = /datum/species/white_stag
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	d_intent = INTENT_PARRY
 	dodgetime = 10
 	pixel_x = -16

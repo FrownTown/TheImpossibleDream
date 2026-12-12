@@ -53,7 +53,7 @@
 	STASPD = 8
 
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/elemental
+	bt_tree = /datum/behavior_tree/node/selector/elemental_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_3
 
 /mob/living/simple_animal/hostile/retaliate/rogue/elemental/crawler/Initialize(mapload)

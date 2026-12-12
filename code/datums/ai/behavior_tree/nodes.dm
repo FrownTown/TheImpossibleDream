@@ -78,9 +78,6 @@
 	var/list/goap_actions_cache
 */
 /mob/living/proc/init_ai_root(typepath)
-	// A native brain stays native when an upgrade such as an NPC archetype swaps its tree.
-	if((GLOB.bt_human_native || ai_root?.native_tree) && GLOB.bt_human_native_trees[typepath])
-		typepath = GLOB.bt_human_native_trees[typepath]
 	if(ai_root)
 		if(ai_root.tree_typepath == typepath)
 			return
@@ -89,8 +86,7 @@
 	ai_root = new /datum/behavior_tree/node/parallel/root(typepath, src)
 	if(!ai_root.blackboard)
 		ai_root.blackboard = new
-	if(!ai_root.planner)
-		ai_root.setup_native(src)
+	ai_root.setup_tree(src)
 	configure_ai_root()
 	SSai.Register(src)
 
@@ -1007,3 +1003,136 @@
 		return node_state
 	node_state = result
 	return result
+
+/datum/behavior_tree/node
+	var/converted_from
+	var/can_climb_structures = TRUE
+	var/idle_walk_chance = 0
+	var/sync_dispatch = FALSE
+	var/list/initial_blackboard
+	var/interesting_dist = AI_DEFAULT_INTERESTING_DIST
+	var/max_target_distance = 14
+
+/datum/behavior_tree/node/parallel/root
+	var/path_failures = 0
+	var/turf/pending_path_goal
+	var/turf/pending_path_start
+	var/list/pending_path_result
+	var/pending_path_searching = FALSE
+	var/path_request_id = 0
+	var/atom/path_request_dest
+	var/turf/path_request_turf
+	var/path_request_stop = 0
+	var/turf/path_request_refused
+	var/datum/behavior_tree/node/action/deferred_previous
+	var/next_climb = 0
+	var/datum/behavior_tree/node/possessed_tree
+
+/datum/behavior_tree/node/parallel/root/proc/setup_tree(mob/living/owner)
+	pawn = owner
+	var/datum/behavior_tree/node/sequence/main/main_sequence = main_node
+	var/datum/behavior_tree/node/tree = locate(tree_typepath) in main_sequence.my_nodes
+	if(!tree)
+		return
+	converted_from = tree.converted_from
+	sync_dispatch = tree.sync_dispatch
+	interesting_dist = tree.interesting_dist
+	max_target_distance = tree.max_target_distance
+	can_climb_structures = tree.can_climb_structures
+	idle_walk_chance = tree.idle_walk_chance
+	for(var/key in tree.initial_blackboard)
+		blackboard[key] = tree.initial_blackboard[key]
+	possessed_tree = tree
+	tree.possess_pawn(owner)
+	if(converted_from)
+		RegisterSignal(owner, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_attacked), override = TRUE)
+
+/datum/behavior_tree/node/parallel/root/proc/clear_pending_path()
+	pending_path_goal = null
+	pending_path_start = null
+	pending_path_result = null
+	pending_path_searching = FALSE
+
+/datum/behavior_tree/node/parallel/root/proc/on_attacked(mob/living/source, atom/attacker, damage)
+	SIGNAL_HANDLER
+	blackboard[BB_LAST_HIT_TIME] = world.time
+	wake_for_combat()
+
+/datum/behavior_tree/node/parallel/root/proc/cancel_actions()
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
+	abort_running()
+	if(pawn && (path || move_destination))
+		pawn.clear_ai_path()
+
+/datum/behavior_tree/node/parallel/root/proc/mirror_key(key)
+	if(key == BB_BASIC_MOB_CURRENT_TARGET)
+		target = blackboard[key]
+
+/datum/behavior_tree/node/parallel/root/proc/advance_next_move_tick()
+	if(next_move_tick < world.time)
+		next_move_tick = world.time
+	next_move_tick += next_move_delay
+
+/datum/behavior_tree/node/parallel/root/proc/nudge_scan_ready()
+	// A controller nudge only shortens the cooldown of a scan it already ran, so it cannot pull the first scan forward.
+	if(blackboard[AIBLK_SCANNED])
+		blackboard[AIBLK_SCAN_READY_AT] = world.time
+	if(blackboard[AIBLK_TARGET_SCAN_READY_AT])
+		blackboard[AIBLK_TARGET_SCAN_READY_AT] = world.time
+
+/datum/behavior_tree/node/parallel/root/proc/target_in_leash(atom/movement_target)
+	if(!movement_target || get_dist_3d(pawn, movement_target) <= max_target_distance)
+		return TRUE
+	var/last_hit = blackboard["bb_last_ranged_hit_time"] || 0
+	var/mob/last_shooter = blackboard["bb_last_ranged_attacker"]
+	if(movement_target == blackboard[BB_TRAVEL_DESTINATION])
+		return TRUE
+	return last_shooter == movement_target && (world.time - last_hit < 15 SECONDS)
+
+/datum/behavior_tree/node/parallel/root
+	var/mob/living/pawn
+	var/continue_processing_when_client = FALSE
+
+/datum/behavior_tree/node/parallel/root/Destroy()
+	if(isliving(pawn))
+		SSai.release_claim(pawn)
+	if(path_request_id)
+		nav_native_cancel(path_request_id)
+		path_request_id = 0
+	STOP_PROCESSING(SSidle_ai_behaviors, src)
+	if(possessed_tree && pawn)
+		possessed_tree.unpossess_pawn(pawn)
+	for(var/key in blackboard)
+		var/datum/find_watch/watch = blackboard[key]
+		if(istype(watch))
+			qdel(watch)
+	possessed_tree = null
+	pawn = null
+	return ..()
+
+/datum/behavior_tree/node/parallel/root/process(delta_time)
+	idle_step()
+
+/datum/behavior_tree/node/parallel/root/proc/ai_interact(target, combat_mode, nextmove = FALSE, list/modifiers)
+	if(QDELETED(pawn))
+		return FALSE
+	var/atom/final_target = isdatum(target) ? target : blackboard[target]
+	if(QDELETED(final_target))
+		return FALSE
+	var/mob/living/living_pawn = pawn
+	if(final_target == living_pawn)
+		return FALSE
+	if(nextmove && living_pawn.next_move > world.time)
+		return FALSE
+	var/params = list2params(modifiers)
+	if(isnull(combat_mode))
+		SEND_SIGNAL(living_pawn, COMSIG_HOSTILE_PRE_ATTACKINGTARGET, final_target)
+		living_pawn.ClickOn(final_target, params)
+		return TRUE
+	var/old_combat_mode = living_pawn.cmode
+	living_pawn.cmode = combat_mode
+	SEND_SIGNAL(living_pawn, COMSIG_HOSTILE_PRE_ATTACKINGTARGET, final_target)
+	living_pawn.ClickOn(final_target, params)
+	living_pawn.cmode = old_combat_mode
+	return TRUE

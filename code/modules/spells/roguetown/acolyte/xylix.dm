@@ -75,7 +75,7 @@
 	del_on_death = TRUE
 	loot = list(/obj/item/explosive/impact/smoke/bomb/decoy)
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/rat/undead/summoned
+	bt_tree = /datum/behavior_tree/node/selector/rat_undead_summoned_tree
 
 /obj/item/explosive/impact/smoke/bomb/decoy/Initialize(mapload)
 	. = ..()

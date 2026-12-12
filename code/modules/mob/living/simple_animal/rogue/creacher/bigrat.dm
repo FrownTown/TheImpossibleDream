@@ -69,7 +69,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/big_rat
+	bt_tree = /datum/behavior_tree/node/selector/big_rat_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_3
 	stat_attack = UNCONSCIOUS
 	var/undead_rat = FALSE

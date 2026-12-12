@@ -124,7 +124,7 @@
 	density = 0 // You can walk through them
 	aggressive = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/generic
+	bt_tree = /datum/behavior_tree/node/selector/generic_tree
 	move_base_delay = MOVEMENT_DELAY_SLOW
 
 /mob/living/simple_animal/hostile/retaliate/rogue/fox/guildpet/get_sound(input)

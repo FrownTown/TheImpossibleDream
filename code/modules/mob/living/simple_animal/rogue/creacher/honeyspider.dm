@@ -58,7 +58,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/spider
+	bt_tree = /datum/behavior_tree/node/selector/spider_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_10
 	stat_attack = UNCONSCIOUS
 

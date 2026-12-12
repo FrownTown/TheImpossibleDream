@@ -1,6 +1,6 @@
 /mob/living/carbon/human/species/human/northern/heretical_fiend_no_gear
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	faction = list(FACTION_HERETICAL_FIEND, FACTION_DUNDEAD)
 	ambushable = FALSE
 	cmode = 1
@@ -55,7 +55,7 @@
 
 /mob/living/carbon/human/species/human/northern/heretical_fiend_no_gear/zizo_cultist
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	faction = list(FACTION_HERETICAL_FIEND, FACTION_DUNDEAD)
 	ambushable = FALSE
 	cmode = 1

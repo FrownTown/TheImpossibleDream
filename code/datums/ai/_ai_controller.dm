@@ -662,10 +662,8 @@ have ways of interacting with a specific atom and control it. They posses a blac
 	for(var/mob/living/L in view(range, source))
 		if(L.ai_controller)
 			L.ai_controller.nudge_target_scan()
-		else if(L.ai_root?.planner)
-			L.ai_root.nudge_target_scan()
 		else if(L.ai_root)
-			L.ai_root.native_nudge_target_scan()
+			L.ai_root.nudge_scan_ready()
 
 ///Call this to add a behavior to the stack.
 /datum/ai_controller/proc/queue_behavior(behavior_type, ...)

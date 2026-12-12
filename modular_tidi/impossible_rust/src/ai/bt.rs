@@ -23,6 +23,18 @@ pub mod node_type {
     pub const SERVICE_INTENT: i32 = 12;
     pub const PROGRESS_PASS: i32 = 13;
     pub const TARGET_PERSISTENCE: i32 = 14;
+    pub const CONDITION: i32 = 15;
+}
+
+pub mod condition {
+    pub const HAS_TARGET: i32 = 1;
+    pub const FLEEING: i32 = 2;
+}
+
+pub mod flag {
+    pub const TARGET_LIVE: u32 = 1;
+    pub const TARGET_UNPLANNED: u32 = 2;
+    pub const FLEEING: u32 = 4;
 }
 
 pub mod signal {
@@ -60,7 +72,7 @@ pub mod service_result {
 
 const NODE_FIELDS: usize = 5;
 const MAX_CHILDREN: i32 = 64;
-pub const SYNC_FIELDS: usize = 10;
+pub const SYNC_FIELDS: usize = 11;
 const SIGNAL_STRIDE: usize = 2;
 
 #[derive(Clone, Copy, Default)]
@@ -112,6 +124,7 @@ struct Agent {
     target_x: i32,
     target_y: i32,
     target_z: i32,
+    flags: u32,
     signals: u32,
     states: HashMap<usize, NodeState>,
     stack: Vec<Frame>,
@@ -132,6 +145,7 @@ impl Agent {
             target_x: 0,
             target_y: 0,
             target_z: 0,
+            flags: 0,
             signals: 0,
             states: HashMap::new(),
             stack: Vec::new(),
@@ -294,6 +308,15 @@ impl Pass<'_> {
                 self.advance(agent, children, next, finished)
             }
             node_type::ACTION => Step::Await(intent::ACTION),
+            node_type::CONDITION => {
+                let live = agent.flags & flag::TARGET_LIVE != 0 && agent.flags & flag::TARGET_UNPLANNED == 0;
+                let met = match p0 {
+                    condition::HAS_TARGET => live,
+                    condition::FLEEING => live && agent.flags & flag::FLEEING != 0,
+                    _ => false,
+                };
+                Step::Pop(if met != (p1 != 0) { status::SUCCESS } else { status::FAILURE })
+            }
             node_type::TIMEOUT => {
                 if returned {
                     agent.states.entry(id).or_default().last = result;
@@ -519,7 +542,7 @@ impl BehaviorTreeEvaluator {
                 child_count: entry.children.len(),
             });
             tree.children.extend_from_slice(&entry.children);
-            if !(node_type::SELECTOR..=node_type::TARGET_PERSISTENCE).contains(&kind) {
+            if !(node_type::SELECTOR..=node_type::CONDITION).contains(&kind) {
                 return -1;
             }
         }
@@ -584,6 +607,7 @@ impl BehaviorTreeEvaluator {
         agent.target_x = field(7);
         agent.target_y = field(8);
         agent.target_z = field(9);
+        agent.flags = sync[10] as u32;
         agent.awaiting = None;
         agent.stack.clear();
         agent.stack.push(Frame::new(0));
@@ -591,7 +615,7 @@ impl BehaviorTreeEvaluator {
         true
     }
 
-    pub fn resume(&mut self, mob: u32, now: i32, node: usize, result: i32, mirror: &GridMirror, out: &mut Vec<f32>) -> bool {
+    pub fn resume(&mut self, mob: u32, now: i32, node: usize, result: i32, flags: i32, mirror: &GridMirror, out: &mut Vec<f32>) -> bool {
         let Some(agent) = self.agents.get_mut(&mob) else {
             return false;
         };
@@ -602,6 +626,9 @@ impl BehaviorTreeEvaluator {
             return false;
         }
         agent.awaiting = None;
+        if flags >= 0 {
+            agent.flags = flags as u32;
+        }
         let kind = tree.nodes[node].kind;
         let popped = if kind == node_type::SERVICE_INTENT {
             match result {

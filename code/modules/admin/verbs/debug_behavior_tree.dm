@@ -62,6 +62,69 @@ GLOBAL_LIST_EMPTY(aiblk_hash_lookup)
 			"[AIBLK_FLEE_UNTIL]" = "AIBLK_FLEE_UNTIL", "[AIBLK_NEXT_FLEE_ALLOWED]" = "AIBLK_NEXT_FLEE_ALLOWED",
 			"[AIBLK_FAILED_PATH_DEST]" = "AIBLK_FAILED_PATH_DEST", "[AIBLK_FAILED_PATH_TIME]" = "AIBLK_FAILED_PATH_TIME",
 			"[AIBLK_PATH_CALL_COUNT]" = "AIBLK_PATH_CALL_COUNT", "[AIBLK_LAST_PATH_CALL_TIME]" = "AIBLK_LAST_PATH_CALL_TIME",
+			"[AIBLK_APPENDED]" = "AIBLK_APPENDED",
+			"[AIBLK_DEADITE_TRAVEL_TARGET]" = "AIBLK_DEADITE_TRAVEL_TARGET",
+			"[AIBLK_EATING]" = "AIBLK_EATING",
+			"[AIBLK_EAT_READY_AT]" = "AIBLK_EAT_READY_AT",
+			"[AIBLK_EAT_RESULT]" = "AIBLK_EAT_RESULT",
+			"[AIBLK_ENGAGE_AT]" = "AIBLK_ENGAGE_AT",
+			"[AIBLK_FLEE_TO]" = "AIBLK_FLEE_TO",
+			"[AIBLK_LEAP_TICK]" = "AIBLK_LEAP_TICK",
+			"[AIBLK_LEASH_CELL]" = "AIBLK_LEASH_CELL",
+			"[AIBLK_LEASH_TURF]" = "AIBLK_LEASH_TURF",
+			"[AIBLK_MELEE_APPROACH]" = "AIBLK_MELEE_APPROACH",
+			"[AIBLK_MELEE_PREPARED]" = "AIBLK_MELEE_PREPARED",
+			"[AIBLK_MELEE_READY_AT]" = "AIBLK_MELEE_READY_AT",
+			"[AIBLK_MIGRATION_STEP_READY_AT]" = "AIBLK_MIGRATION_STEP_READY_AT",
+			"[AIBLK_MOVE_GOAL]" = "AIBLK_MOVE_GOAL",
+			"[AIBLK_OBSTACLE_READY_AT]" = "AIBLK_OBSTACLE_READY_AT",
+			"[AIBLK_PATH_ATTEMPTS]" = "AIBLK_PATH_ATTEMPTS",
+			"[AIBLK_PURSUIT_LAST_KNOWN_LOC]" = "AIBLK_PURSUIT_LAST_KNOWN_LOC",
+			"[AIBLK_PURSUIT_LAST_SEEN_AT]" = "AIBLK_PURSUIT_LAST_SEEN_AT",
+			"[AIBLK_PURSUIT_LOST_AT]" = "AIBLK_PURSUIT_LOST_AT",
+			"[AIBLK_PURSUIT_MEMORY_AT]" = "AIBLK_PURSUIT_MEMORY_AT",
+			"[AIBLK_PURSUIT_SEARCH_AT]" = "AIBLK_PURSUIT_SEARCH_AT",
+			"[AIBLK_PURSUIT_SEARCH_FROM]" = "AIBLK_PURSUIT_SEARCH_FROM",
+			"[AIBLK_PURSUIT_SEEN_TARGET]" = "AIBLK_PURSUIT_SEEN_TARGET",
+			"[AIBLK_REPATH_READY_AT]" = "AIBLK_REPATH_READY_AT",
+			"[AIBLK_SCANNED]" = "AIBLK_SCANNED",
+			"[AIBLK_SCAN_READY_AT]" = "AIBLK_SCAN_READY_AT",
+			"[AIBLK_SNEAK_FAILS]" = "AIBLK_SNEAK_FAILS",
+			"[AIBLK_SWING_AT]" = "AIBLK_SWING_AT",
+			"[AIBLK_SWING_MODIFIERS]" = "AIBLK_SWING_MODIFIERS",
+			"[AIBLK_SWING_TURF]" = "AIBLK_SWING_TURF",
+			"[AIBLK_TARGET_UNPLANNED]" = "AIBLK_TARGET_UNPLANNED",
+			"[AIBLK_TECH_HELP_QUEUED]" = "AIBLK_TECH_HELP_QUEUED",
+			"[AIBLK_TECH_HELP_READY_AT]" = "AIBLK_TECH_HELP_READY_AT",
+			"[AIBLK_TECH_KICK_QUEUED]" = "AIBLK_TECH_KICK_QUEUED",
+			"[AIBLK_TECH_KICK_READY_AT]" = "AIBLK_TECH_KICK_READY_AT",
+			"[AIBLK_TECH_LEAP_QUEUED]" = "AIBLK_TECH_LEAP_QUEUED",
+			"[AIBLK_TECH_LEAP_READY_AT]" = "AIBLK_TECH_LEAP_READY_AT",
+			"[AIBLK_TECH_PLAN_AT]" = "AIBLK_TECH_PLAN_AT",
+			"[AIBLK_TECH_THROW_KNIFE]" = "AIBLK_TECH_THROW_KNIFE",
+			"[AIBLK_TECH_THROW_READY_AT]" = "AIBLK_TECH_THROW_READY_AT",
+			"[AIBLK_UTIL_BOWING]" = "AIBLK_UTIL_BOWING",
+			"[AIBLK_UTIL_BOW_READY_AT]" = "AIBLK_UTIL_BOW_READY_AT",
+			"[AIBLK_UTIL_CHOICE]" = "AIBLK_UTIL_CHOICE",
+			"[AIBLK_UTIL_CLIMB_READY_AT]" = "AIBLK_UTIL_CLIMB_READY_AT",
+			"[AIBLK_UTIL_FIND_QUEUED]" = "AIBLK_UTIL_FIND_QUEUED",
+			"[AIBLK_UTIL_FIND_TARGET]" = "AIBLK_UTIL_FIND_TARGET",
+			"[AIBLK_UTIL_LOOT_READY_AT]" = "AIBLK_UTIL_LOOT_READY_AT",
+			"[AIBLK_UTIL_RETRIEVE_READY_AT]" = "AIBLK_UTIL_RETRIEVE_READY_AT",
+			"[AIBLK_UTIL_STRUGGLE_READY_AT]" = "AIBLK_UTIL_STRUGGLE_READY_AT",
+			"[AIBLK_UTIL_STRUGGLING]" = "AIBLK_UTIL_STRUGGLING",
+			"[AIBLK_UTIL_TRUNK]" = "AIBLK_UTIL_TRUNK",
+			"[AIBLK_CORPSE_SEARCH_READY_AT]" = "AIBLK_CORPSE_SEARCH_READY_AT",
+			"[AIBLK_CORPSE_SEARCH_FIELD]" = "AIBLK_CORPSE_SEARCH_FIELD",
+			"[AIBLK_FOOD_SEARCH_READY_AT]" = "AIBLK_FOOD_SEARCH_READY_AT",
+			"[AIBLK_FOOD_SEARCH_FIELD]" = "AIBLK_FOOD_SEARCH_FIELD",
+			"[AIBLK_WEAPON_SEARCH_READY_AT]" = "AIBLK_WEAPON_SEARCH_READY_AT",
+			"[AIBLK_WEAPON_SEARCH_FIELD]" = "AIBLK_WEAPON_SEARCH_FIELD",
+			"[AIBLK_CORPSE_READY_AT]" = "AIBLK_CORPSE_READY_AT",
+			"[AIBLK_FOOD_READY_AT]" = "AIBLK_FOOD_READY_AT",
+			"[AIBLK_RETALIATE_READY_AT]" = "AIBLK_RETALIATE_READY_AT",
+			"[AIBLK_RECOVERING]" = "AIBLK_RECOVERING",
+			"[AIBLK_RECOVER_READY_AT]" = "AIBLK_RECOVER_READY_AT",
 			"[AIBLK_DEADITE_MIGRATION_TARGET]" = "AIBLK_DEADITE_MIGRATION_TARGET"
 		)
 
@@ -212,11 +275,6 @@ GLOBAL_LIST_EMPTY(aiblk_hash_lookup)
 		return data
 
 	data["has_ai"] = TRUE
-	if(root.planner)
-		data["mode"] = "planner"
-		fill_planner_data(data)
-		return data
-
 	data["mode"] = "verdant"
 	fill_verdant_data(data)
 	return data
@@ -244,27 +302,6 @@ GLOBAL_LIST_EMPTY(aiblk_hash_lookup)
 	data["ai_state"] = ai_state
 	data["blackboard"] = get_blackboard_rows(root.blackboard)
 	data["tree"] = get_node_data(root)
-
-/datum/behavior_tree_view/proc/fill_planner_data(list/data)
-	var/list/ai_state = list()
-	var/datum/behavior_tree/node/planner/planner = root.planner
-	ai_state["planner_type"] = "[planner.type]"
-	ai_state["status"] = bt_debug_status_text(root.ai_status)
-	ai_state["paused"] = root.paused_until > world.time ? TRUE : FALSE
-	ai_state["world_time"] = world.time
-	fill_target_state(ai_state, root.blackboard[BB_BASIC_MOB_CURRENT_TARGET])
-	ai_state["has_movement_target"] = root.current_movement_target ? TRUE : FALSE
-	ai_state["movement_target"] = root.current_movement_target ? "[root.current_movement_target]" : "none"
-	ai_state["movement_target_source"] = root.movement_target_source ? replacetext("[root.movement_target_source]", "/bt_behavior/", "") : "none"
-	ai_state["moving_towards"] = root.moving_towards ? "[root.moving_towards]" : "none"
-	ai_state["path_length"] = length(root.movement_path)
-	ai_state["movement_type"] = root.ai_movement ? "[root.ai_movement.type]" : "none"
-	ai_state["idle_behavior"] = planner.idle_behavior ? "[planner.idle_behavior:type]" : "none"
-	ai_state["planning_cooldown"] = max(0, root.failed_planning_cooldown - world.time) / 10
-	ai_state["behaviors"] = get_behavior_rows(root.current_behaviors, root.behavior_cooldowns, root.running_behaviors, "/bt_behavior/")
-	data["ai_state"] = ai_state
-	data["blackboard"] = get_blackboard_rows(root.blackboard)
-	data["tree"] = get_planner_tree(ai_state["behaviors"])
 
 /datum/behavior_tree_view/proc/fill_controller_data(list/data, datum/ai_controller/controller)
 	var/list/ai_state = list()
@@ -332,73 +369,6 @@ GLOBAL_LIST_EMPTY(aiblk_hash_lookup)
 		))
 	return rows
 
-/datum/behavior_tree_view/proc/get_planner_tree(list/behavior_rows)
-	var/datum/behavior_tree/node/planner/planner = root.planner
-	var/list/node = list()
-	node["type"] = "[planner.type]"
-	node["name"] = bt_debug_short_type(planner.type)
-	node["state"] = length(behavior_rows) ? NODE_RUNNING : (root.ai_status == AI_STATUS_ON ? NODE_SUCCESS : -1)
-
-	var/list/diag = list()
-	diag["planner_type"] = "[planner.type]"
-	diag["ai_status"] = bt_debug_status_text(root.ai_status)
-	diag["current_behaviors"] = length(behavior_rows)
-	diag["subtrees"] = length(planner.my_nodes)
-	for(var/list/row as anything in behavior_rows)
-		var/cooldown = row["cooldown"]
-		diag["behavior: [row["name"]]"] = "[row["executing"] ? "executing" : "queued"], [cooldown > 0 ? "cooldown [cooldown]s" : "ready"]"
-	node["diagnostics"] = diag
-
-	var/list/children = list()
-	var/index = 0
-	for(var/datum/behavior_tree/node/subtree/subtree as anything in planner.my_nodes)
-		index++
-		children += list(list(
-			"type" = "[subtree.type]",
-			"name" = replacetext("[subtree.type]", "/datum/behavior_tree/node/subtree/", ""),
-			"state" = -1,
-			"children" = list(),
-			"diagnostics" = list("subtree_type" = "[subtree.type]", "order" = index),
-		))
-
-	var/list/behavior_nodes = list()
-	for(var/list/row as anything in behavior_rows)
-		var/cooldown = row["cooldown"]
-		var/bt_behavior/behavior = text2path(row["type"])
-		behavior_nodes += list(list(
-			"type" = row["type"],
-			"name" = row["name"],
-			"state" = row["executing"] ? NODE_RUNNING : (cooldown > 0 ? -1 : NODE_SUCCESS),
-			"children" = list(),
-			"diagnostics" = list(
-				"behavior_type" = row["type"],
-				"executing" = row["executing"],
-				"cooldown_remaining" = "[cooldown]s",
-				"required_distance" = behavior ? initial(behavior.required_distance) : "N/A",
-				"is_movement_source" = (root.movement_target_source == behavior) ? TRUE : FALSE,
-			),
-		))
-	children += list(list(
-		"type" = "current_behaviors",
-		"name" = "current behaviors ([length(behavior_rows)])",
-		"state" = length(behavior_rows) ? NODE_RUNNING : -1,
-		"children" = behavior_nodes,
-		"diagnostics" = list(),
-	))
-
-	if(planner.idle_behavior)
-		var/idle_type = "[planner.idle_behavior:type]"
-		children += list(list(
-			"type" = idle_type,
-			"name" = "idle: [replacetext(idle_type, "/bt_idle_behavior/", "")]",
-			"state" = (!length(behavior_rows) && root.ai_status != AI_STATUS_OFF) ? NODE_RUNNING : -1,
-			"children" = list(),
-			"diagnostics" = list("idle_behavior_type" = idle_type),
-		))
-
-	node["children"] = children
-	return node
-
 /datum/behavior_tree_view/proc/get_spawn_categories()
 	var/static/list/categories
 	if(categories)
@@ -406,7 +376,7 @@ GLOBAL_LIST_EMPTY(aiblk_hash_lookup)
 
 	var/list/humanoids = list()
 	for(var/mob/living/carbon/human/path as anything in subtypesof(/mob/living/carbon/human))
-		if(!ispath(initial(path.bt_tree), /datum/behavior_tree/node/planner))
+		if(!initial(path.bt_tree))
 			continue
 		if(findtext("[path]", "bt_parity") || findtext("[path]", "bt_temp"))
 			continue

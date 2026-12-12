@@ -31,7 +31,7 @@ GLOBAL_LIST_INIT(skeleton_aggro, list(
 /mob/living/carbon/human/species/skeleton/npc
 	ambush_faction = "undead"
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	skel_fragile = TRUE
 	blood_toll_bucket = STATS_KILLED_DEADITES
 
@@ -210,7 +210,7 @@ GLOBAL_LIST_INIT(skeleton_aggro, list(
 
 /mob/living/carbon/human/species/skeleton/conjured
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc/melee
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree/melee
 	d_intent = INTENT_PARRY
 	faction = list()
 	ambushable = FALSE

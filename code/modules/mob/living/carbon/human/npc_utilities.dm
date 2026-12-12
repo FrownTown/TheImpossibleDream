@@ -1,4 +1,4 @@
-// Human NPC utility decisions and actions shared by the human_npc controller, the planner tree and the native tree.
+// Human NPC utility decisions and actions shared by the human_npc controller and the human tree.
 
 /// Whether a restrained NPC struggles against its restraints this planning pass.
 /mob/living/carbon/proc/npc_break_restraints_wanted(seconds_per_tick)

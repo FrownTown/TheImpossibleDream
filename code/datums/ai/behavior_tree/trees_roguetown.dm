@@ -360,9 +360,9 @@
 /datum/behavior_tree/node/sequence/combat_volf
 	my_nodes = list(
 		/datum/behavior_tree/node/action/has_current_target,
-		/datum/behavior_tree/node/action/native_call_reinforcements,
-		/datum/behavior_tree/node/action/native_attack_obstructions,
-		/datum/behavior_tree/node/action/native_melee/circler,
+		/datum/behavior_tree/node/action/converted_call_reinforcements,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee/circler,
 	)
 
 // ------------------------------------------------------------------------------
@@ -450,9 +450,6 @@
 // ------------------------------------------------------------------------------
 
 // DIREBEAR
-/datum/behavior_tree/node/selector/direbear_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/direbear_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/direbear_wrapper
 	child = /datum/behavior_tree/node/selector/direbear_logic
@@ -467,23 +464,22 @@
 
 // DEEPONE MELEE
 /datum/behavior_tree/node/selector/deepone_melee_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hostile
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/deepone_melee_wrapper
-
-/datum/behavior_tree/node/decorator/service/aggressor_manager/deepone_melee_wrapper
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
 	child = /datum/behavior_tree/node/selector/deepone_melee_logic
+	converted_from = /datum/ai_controller/deepone
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
 
 /datum/behavior_tree/node/selector/deepone_melee_logic
 	my_nodes = list(
-		/datum/behavior_tree/node/sequence/combat,
-		/datum/behavior_tree/node/decorator/retry/move_to_dest_retry,
-		/datum/behavior_tree/node/sequence/idle
+		/datum/behavior_tree/node/sequence/combat_bash_melee,
+		/datum/behavior_tree/node/selector/appended_tails,
 	)
 
 // DEEPONE RANGED
-/datum/behavior_tree/node/selector/deepone_ranged_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hostile
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/deepone_ranged_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/deepone_ranged_wrapper
 	child = /datum/behavior_tree/node/selector/deepone_ranged_logic
@@ -496,9 +492,6 @@
 	)
 
 // HAUNT
-/datum/behavior_tree/node/selector/haunt_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hostile
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/haunt_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/haunt_wrapper
 	child = /datum/behavior_tree/node/selector/haunt_logic
@@ -511,9 +504,6 @@
 	)
 
 // MIMIC
-/datum/behavior_tree/node/selector/mimic_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/mimic_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/mimic_wrapper
 	child = /datum/behavior_tree/node/selector/mimic_logic
@@ -545,22 +535,10 @@
 	)
 
 // SKELETON SPEAR
-/datum/behavior_tree/node/selector/skeleton_spear_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hostile
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/skeleton_spear_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/skeleton_spear_wrapper
 	child = /datum/behavior_tree/node/selector/skeleton_spear_logic
 
-/datum/behavior_tree/node/selector/skeleton_spear_logic
-	my_nodes = list(
-		/datum/behavior_tree/node/action/minion_follow,
-		/datum/behavior_tree/node/decorator/observer/aggressor_reaction/reaction_wrapper,
-		/datum/behavior_tree/node/decorator/observer/path_blocked/smash_wrapper,
-		/datum/behavior_tree/node/sequence/combat_skeleton_spear,
-		/datum/behavior_tree/node/decorator/retry/move_to_dest_retry,
-		/datum/behavior_tree/node/sequence/idle
-	)
 
 // ORC
 /datum/behavior_tree/node/selector/orc_tree
@@ -618,15 +596,105 @@
 
 /datum/behavior_tree/node/selector/volf_logic
 	my_nodes = list(
-		/datum/behavior_tree/node/sequence/native_flee,
+		/datum/behavior_tree/node/sequence/flee,
 		/datum/behavior_tree/node/sequence/combat_volf,
-		/datum/behavior_tree/node/sequence/native_corpse_scavenge,
-		/datum/behavior_tree/node/sequence/native_forage,
-		/datum/behavior_tree/node/sequence/native_appended_travel,
-		/datum/behavior_tree/node/sequence/native_appended_travel/and_clear_target,
-		/datum/behavior_tree/node/sequence/native_appended_travel/reinforce,
-		/datum/behavior_tree/node/sequence/native_appended_travel/wander,
-		/datum/behavior_tree/node/sequence/native_appended_deadite_migration,
+		/datum/behavior_tree/node/sequence/converted_corpse_scavenge,
+		/datum/behavior_tree/node/sequence/forage,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/appended_tails
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/appended_travel,
+		/datum/behavior_tree/node/sequence/appended_travel/and_clear_target,
+		/datum/behavior_tree/node/sequence/appended_travel/reinforce,
+		/datum/behavior_tree/node/sequence/appended_travel/wander,
+		/datum/behavior_tree/node/sequence/appended_deadite_migration,
+	)
+
+/datum/behavior_tree/node/sequence/combat_bash_melee
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/combat_melee
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/combat_circling
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee/circler,
+	)
+
+/datum/behavior_tree/node/selector/goat_tough_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/goat_tough_logic
+	converted_from = /datum/ai_controller/goat_tough
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+		BB_BASIC_MOB_TAMED = FALSE,
+	)
+
+/datum/behavior_tree/node/selector/goat_tough_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/combat_circling,
+		/datum/behavior_tree/node/sequence/forage,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/spider_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/spider_logic
+	converted_from = /datum/ai_controller/spider
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+		BB_BASIC_MOB_TAMED = FALSE,
+	)
+
+/datum/behavior_tree/node/selector/spider_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/combat_melee,
+		/datum/behavior_tree/node/sequence/converted_corpse_scavenge,
+		/datum/behavior_tree/node/sequence/forage,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mole_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/mole_logic
+	converted_from = /datum/ai_controller/mole
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/selector/mole_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/combat_bash_melee,
+		/datum/behavior_tree/node/sequence/converted_corpse_scavenge/mole,
+		/datum/behavior_tree/node/sequence/forage,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mudcrab_tree
+	converted_from = /datum/ai_controller/mudcrab
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/appended_tails,
 	)
 
 // BIGRAT
@@ -720,9 +788,6 @@
 
 // CHICKEN
 // MIRESPIDER
-/datum/behavior_tree/node/selector/mirespider_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/mirespider_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/mirespider_wrapper
 	child = /datum/behavior_tree/node/decorator/service/chatter/mirespider_chatter
@@ -750,9 +815,6 @@
 
 /datum/behavior_tree/node/action/mark_cocoon_target
 	my_action = /bt_action/mark_cocoon_target
-
-/datum/behavior_tree/node/action/cocoon_target
-	my_action = /bt_action/cocoon_target
 
 /datum/behavior_tree/node/sequence/cocoon_current_target_sequence
 	my_nodes = list(
@@ -792,9 +854,6 @@
 	if(npc.ai_root.target)
 		L.clear_followers_if_any()
 
-/datum/behavior_tree/node/selector/mirespider_lurker_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hostile
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/mirespider_lurker_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/mirespider_lurker_wrapper
 	child = /datum/behavior_tree/node/decorator/service/chatter/mirespider_lurker_chatter
@@ -815,9 +874,6 @@
 	)
 
 // MIRESPIDER PARALYTIC
-/datum/behavior_tree/node/selector/mirespider_paralytic_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/mirespider_paralytic_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/mirespider_paralytic_wrapper
 	child = /datum/behavior_tree/node/decorator/service/chatter/mirespider_paralytic_chatter
@@ -834,9 +890,6 @@
 	)
 
 // MOSSBACK
-/datum/behavior_tree/node/selector/mossback_tree
-	parent_type = /datum/behavior_tree/node/decorator/service/target_scanner/hungry
-	child = /datum/behavior_tree/node/decorator/service/aggressor_manager/mossback_wrapper
 
 /datum/behavior_tree/node/decorator/service/aggressor_manager/mossback_wrapper
 	child = /datum/behavior_tree/node/decorator/service/chatter/mossback_chatter
@@ -844,16 +897,6 @@
 /datum/behavior_tree/node/decorator/service/chatter/mossback_chatter
 	child = /datum/behavior_tree/node/selector/mossback_logic
 
-/datum/behavior_tree/node/selector/mossback_logic
-	my_nodes = list(
-		/datum/behavior_tree/node/action/minion_follow,
-		/datum/behavior_tree/node/decorator/observer/aggressor_reaction/reaction_wrapper,
-		/datum/behavior_tree/node/decorator/observer/path_blocked/smash_wrapper,
-		/datum/behavior_tree/node/sequence/combat,
-		/datum/behavior_tree/node/decorator/retry/move_to_dest_retry,
-		/datum/behavior_tree/node/sequence/scavenge,
-		/datum/behavior_tree/node/sequence/idle
-	)
 
 // WOLF UNDEAD
 /datum/behavior_tree/node/selector/wolf_undead_tree
@@ -937,3 +980,1412 @@
 	child = /datum/behavior_tree/node/action/move_to_destination
 	cooldown = 5 SECONDS
 	max_failures = 1
+
+/datum/behavior_tree/node/decorator/fall_through
+
+/datum/behavior_tree/node/decorator/fall_through/evaluate(mob/living/npc, atom/target, list/blackboard)
+	child.evaluate(npc, target, blackboard)
+	return NODE_FAILURE
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/assassin_after_1
+	child = /datum/behavior_tree/node/selector/assassin_after_1_logic
+
+/datum/behavior_tree/node/sequence/assassin_after_1_x_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee/abyssal,
+	)
+
+/datum/behavior_tree/node/selector/assassin_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/assassin_after_1_x_bash_combat,
+	)
+
+/datum/behavior_tree/node/selector/assassin_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/blink_if_far,
+		/datum/behavior_tree/node/decorator/service/retaliate_scan/assassin_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/assassin_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/assassin_logic,
+	)
+	converted_from = /datum/ai_controller/assassin
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+		BB_RETALIATE_ATTACKS_LEFT = 0,
+		BB_BASIC_MOB_RETALIATE_LIST = list(),
+		BB_RETALIATE_COOLDOWN = 0,
+		BB_MAIN_TARGET = null,
+	)
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/assassin_ancient_after_1
+	child = /datum/behavior_tree/node/selector/assassin_ancient_after_1_logic
+
+/datum/behavior_tree/node/sequence/assassin_ancient_after_1_x_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee/abyssal,
+	)
+
+/datum/behavior_tree/node/selector/assassin_ancient_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/assassin_ancient_after_1_x_bash_combat,
+		/datum/behavior_tree/node/action/kick,
+	)
+
+/datum/behavior_tree/node/selector/assassin_ancient_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/blink_if_far,
+		/datum/behavior_tree/node/decorator/service/retaliate_scan/assassin_ancient_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/assassin_ancient_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/assassin_ancient_logic,
+	)
+	converted_from = /datum/ai_controller/assassin/ancient
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+		BB_RETALIATE_ATTACKS_LEFT = 0,
+		BB_BASIC_MOB_RETALIATE_LIST = list(),
+		BB_RETALIATE_COOLDOWN = 0,
+		BB_MAIN_TARGET = null,
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/dreamfiend_unbound_after_2
+	child = /datum/behavior_tree/node/selector/dreamfiend_unbound_after_2_logic
+
+/datum/behavior_tree/node/sequence/dreamfiend_unbound_after_2_x_combat_0
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/dreamfiend_unbound_after_2_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/dreamfiend_unbound_after_2_x_combat_0,
+	)
+
+/datum/behavior_tree/node/selector/dreamfiend_unbound_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/blink_if_far,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/dreamfiend_unbound_after_2,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/dreamfiend_unbound_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/dreamfiend_unbound_logic,
+	)
+	converted_from = /datum/ai_controller/dreamfiend_unbound
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+		BB_BASIC_MOB_RETALIATE_LIST = list(),
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/dreamfiend_unbound_ancient_after_2
+	child = /datum/behavior_tree/node/selector/dreamfiend_unbound_ancient_after_2_logic
+
+/datum/behavior_tree/node/sequence/dreamfiend_unbound_ancient_after_2_x_combat_0
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/dreamfiend_unbound_ancient_after_2_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/dreamfiend_unbound_ancient_after_2_x_combat_0,
+		/datum/behavior_tree/node/action/kick,
+	)
+
+/datum/behavior_tree/node/selector/dreamfiend_unbound_ancient_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/blink_if_far,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/dreamfiend_unbound_ancient_after_2,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/dreamfiend_unbound_ancient_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/dreamfiend_unbound_ancient_logic,
+	)
+	converted_from = /datum/ai_controller/dreamfiend_unbound_ancient
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+		BB_BASIC_MOB_RETALIATE_LIST = list(),
+	)
+
+/datum/behavior_tree/node/sequence/boar_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/boar_food_3
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/boar_lead_1
+	child = /datum/behavior_tree/node/selector/boar_inner
+
+/datum/behavior_tree/node/selector/boar_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability,
+		/datum/behavior_tree/node/sequence/boar_combat_2,
+		/datum/behavior_tree/node/sequence/boar_food_3,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/boar_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/target_scan/closest/boar_lead_1
+	converted_from = /datum/ai_controller/boar
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 10
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/boar_undead_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/boar_undead_lead_1
+	child = /datum/behavior_tree/node/selector/boar_undead_inner
+
+/datum/behavior_tree/node/selector/boar_undead_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability,
+		/datum/behavior_tree/node/sequence/boar_undead_combat_2,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/boar_undead_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/target_scan/closest/boar_undead_lead_1
+	converted_from = /datum/ai_controller/boar/undead
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 10
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/selector/reiver_rider_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic/event_loc,
+		/datum/behavior_tree/node/action/travel/and_clear_target,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/reiver_rider_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/closest
+	child = /datum/behavior_tree/node/selector/reiver_rider_inner
+	converted_from = /datum/ai_controller/reiver_rider
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/reiver_rider_lance_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic/event_loc,
+		/datum/behavior_tree/node/action/travel/and_clear_target,
+		/datum/behavior_tree/node/action/spacing/melee,
+		/datum/behavior_tree/node/action/melee/static,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/reiver_rider_lance_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/closest
+	child = /datum/behavior_tree/node/selector/reiver_rider_lance_inner
+	converted_from = /datum/ai_controller/reiver_rider/lance
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/reiver_crossbow_after_1
+	child = /datum/behavior_tree/node/selector/reiver_crossbow_after_1_logic
+
+/datum/behavior_tree/node/selector/reiver_crossbow_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/ranged,
+	)
+
+/datum/behavior_tree/node/selector/reiver_crossbow_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/reiver_crossbow_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/reiver_crossbow_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/reiver_crossbow_logic,
+	)
+	converted_from = /datum/ai_controller/reiver_crossbow
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/deepone_ranged_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/action/spacing/ranged,
+		/datum/behavior_tree/node/action/ranged,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/deepone_ranged_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/deepone_ranged_inner
+	converted_from = /datum/ai_controller/deepone_ranged
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/deepone_hound_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/deepone_hound_lead_1
+	child = /datum/behavior_tree/node/selector/deepone_hound_inner
+
+/datum/behavior_tree/node/selector/deepone_hound_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability,
+		/datum/behavior_tree/node/sequence/deepone_hound_combat_2,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/deepone_hound_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/target_scan/closest/deepone_hound_lead_1
+	converted_from = /datum/ai_controller/deepone_hound
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 10
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/direbear_combat_4
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/direbear_dead_bodies_6
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/dead_bodies,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
+	)
+
+/datum/behavior_tree/node/sequence/direbear_food_7
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/selector/direbear_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/sequence/flee,
+		/datum/behavior_tree/node/action/melee/opportunistic,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/sequence/direbear_combat_4,
+		/datum/behavior_tree/node/action/self_recovery/animal,
+		/datum/behavior_tree/node/sequence/direbear_dead_bodies_6,
+		/datum/behavior_tree/node/sequence/direbear_food_7,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/direbear_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/direbear_inner
+	converted_from = /datum/ai_controller/direbear
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/selector/dragon_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/action/spacing,
+		/datum/behavior_tree/node/action/melee/static,
+		/datum/behavior_tree/node/action/self_recovery/animal,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/dragon_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/dragon_inner
+	converted_from = /datum/ai_controller/dragon
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/elemental_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/elemental_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/sequence/elemental_combat_2,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/elemental_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/elemental_inner
+	converted_from = /datum/ai_controller/elemental
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/fae_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/fae_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/sequence/fae_combat_2,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/fae_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/fae_inner
+	converted_from = /datum/ai_controller/fae
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/fae_skirmisher_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/action/spacing/ranged,
+		/datum/behavior_tree/node/action/melee/static,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/fae_skirmisher_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/fae_skirmisher_inner
+	converted_from = /datum/ai_controller/fae/skirmisher
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/fae_skirmisher_melee_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/action/spacing/circling_melee,
+		/datum/behavior_tree/node/action/melee/static,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/fae_skirmisher_melee_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/fae_skirmisher_melee_inner
+	converted_from = /datum/ai_controller/fae/skirmisher/melee
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/rat/fretensis_after_1
+	child = /datum/behavior_tree/node/selector/fretensis_after_1_logic
+
+/datum/behavior_tree/node/sequence/fretensis_after_1_x_combat_0
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/fretensis_after_1_x_dead_bodies_eat_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
+	)
+
+/datum/behavior_tree/node/decorator/fall_through/fretensis_after_1_x_dead_bodies_find_2
+	child = /datum/behavior_tree/node/action/find/dead_bodies
+
+/datum/behavior_tree/node/sequence/fretensis_after_1_x_food_eat_3
+	my_nodes = list(
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/decorator/fall_through/fretensis_after_1_x_food_find_4
+	child = /datum/behavior_tree/node/action/find/food/rat
+
+/datum/behavior_tree/node/selector/fretensis_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/fretensis_after_1_x_combat_0,
+		/datum/behavior_tree/node/sequence/fretensis_after_1_x_dead_bodies_eat_1,
+		/datum/behavior_tree/node/decorator/fall_through/fretensis_after_1_x_dead_bodies_find_2,
+		/datum/behavior_tree/node/sequence/fretensis_after_1_x_food_eat_3,
+		/datum/behavior_tree/node/decorator/fall_through/fretensis_after_1_x_food_find_4,
+	)
+
+/datum/behavior_tree/node/selector/fretensis_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/flee,
+		/datum/behavior_tree/node/decorator/service/target_scan/rat/fretensis_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/fretensis_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/fretensis_logic,
+	)
+	converted_from = /datum/ai_controller/fretensis
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/haunt_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/haunt_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/haunt_bash_combat,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/haunt_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/closest
+	child = /datum/behavior_tree/node/selector/haunt_inner
+	converted_from = /datum/ai_controller/haunt
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/headless_after_1
+	child = /datum/behavior_tree/node/selector/headless_after_1_logic
+
+/datum/behavior_tree/node/decorator/fall_through/headless_after_1_x_food_find
+	child = /datum/behavior_tree/node/action/find/food
+
+/datum/behavior_tree/node/sequence/headless_after_1_x_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/headless_after_1_x_dead_bodies_3
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/dead_bodies,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
+	)
+
+/datum/behavior_tree/node/selector/headless_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/decorator/fall_through/headless_after_1_x_food_find,
+		/datum/behavior_tree/node/sequence/headless_after_1_x_combat_2,
+		/datum/behavior_tree/node/sequence/headless_after_1_x_dead_bodies_3,
+	)
+
+/datum/behavior_tree/node/selector/headless_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/flee,
+		/datum/behavior_tree/node/decorator/service/target_scan/headless_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/headless_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/headless_logic,
+	)
+	converted_from = /datum/ai_controller/headless
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/infernal_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/infernal_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/sequence/infernal_combat_2,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/infernal_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/infernal_inner
+	converted_from = /datum/ai_controller/infernal
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/infernal_harasser_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/action/spacing/ranged,
+		/datum/behavior_tree/node/action/melee/static,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/infernal_harasser_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/infernal_harasser_inner
+	converted_from = /datum/ai_controller/infernal/harasser
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/mimic_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee/mimic,
+	)
+
+/datum/behavior_tree/node/sequence/mimic_dead_bodies_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/dead_bodies/mimic,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body/mimic,
+	)
+
+/datum/behavior_tree/node/selector/mimic_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/mimic_bash_combat,
+		/datum/behavior_tree/node/sequence/mimic_dead_bodies_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mimic_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/mimic
+	child = /datum/behavior_tree/node/selector/mimic_inner
+	converted_from = /datum/ai_controller/mimic
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/minotaur_food_5
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/selector/minotaur_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/action/spacing,
+		/datum/behavior_tree/node/action/melee/static,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/sequence/minotaur_food_5,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/minotaur_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/minotaur_inner
+	converted_from = /datum/ai_controller/minotaur
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/mirespider_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/mirespider_food_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/mirespider_lead_1
+	child = /datum/behavior_tree/node/selector/mirespider_inner
+
+/datum/behavior_tree/node/selector/mirespider_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/mirespider_bash_combat,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/sequence/mirespider_food_2,
+		/datum/behavior_tree/node/action/minion/mirespider,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mirespider_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/retaliate_scan
+	child = /datum/behavior_tree/node/decorator/service/aggro_scan/mirespider_lead_1
+	converted_from = /datum/ai_controller/mirespider
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/find_cocoon_target/mirespider_lurker_after_3
+	child = /datum/behavior_tree/node/selector/mirespider_lurker_after_3_logic
+
+/datum/behavior_tree/node/sequence/mirespider_lurker_after_3_x_combat_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/mirespider_lurker_after_3_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/cocoon_target,
+		/datum/behavior_tree/node/sequence/mirespider_lurker_after_3_x_combat_1,
+		/datum/behavior_tree/node/action/self_recovery,
+	)
+
+/datum/behavior_tree/node/selector/mirespider_lurker_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic,
+		/datum/behavior_tree/node/action/ranged/opportunistic/mirespider_lurker,
+		/datum/behavior_tree/node/decorator/service/find_cocoon_target/mirespider_lurker_after_3,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mirespider_lurker_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/mirespider_lurker_inner
+	converted_from = /datum/ai_controller/mirespider_lurker
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/mirespider_paralytic_combat_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/decorator/service/find_cocoon_target/mirespider_paralytic_lead_1
+	child = /datum/behavior_tree/node/selector/mirespider_paralytic_inner
+
+/datum/behavior_tree/node/selector/mirespider_paralytic_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/action/cocoon_target,
+		/datum/behavior_tree/node/sequence/mirespider_paralytic_combat_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mirespider_paralytic_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/find_cocoon_target/mirespider_paralytic_lead_1
+	converted_from = /datum/ai_controller/mirespider_paralytic
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/mossback_after_1
+	child = /datum/behavior_tree/node/selector/mossback_after_1_logic
+
+/datum/behavior_tree/node/sequence/mossback_after_1_x_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/mossback_after_1_x_food_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/selector/mossback_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/mossback_after_1_x_bash_combat,
+		/datum/behavior_tree/node/sequence/mossback_after_1_x_food_1,
+	)
+
+/datum/behavior_tree/node/selector/mossback_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/target_scan/closest/mossback_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/mossback_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/mossback_logic,
+	)
+	converted_from = /datum/ai_controller/mossback
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/primordial_after_1
+	child = /datum/behavior_tree/node/selector/primordial_after_1_logic
+
+/datum/behavior_tree/node/sequence/primordial_after_1_x_combat_4
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/primordial_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/action/melee/opportunistic,
+		/datum/behavior_tree/node/action/ranged/opportunistic,
+		/datum/behavior_tree/node/sequence/primordial_after_1_x_combat_4,
+		/datum/behavior_tree/node/action/self_recovery,
+	)
+
+/datum/behavior_tree/node/selector/primordial_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/primordial_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/primordial_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/primordial_logic,
+	)
+	converted_from = /datum/ai_controller/primordial
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/rat_undead_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/rat_undead_lead_1
+	child = /datum/behavior_tree/node/selector/rat_undead_inner
+
+/datum/behavior_tree/node/selector/rat_undead_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/summon_rat,
+		/datum/behavior_tree/node/sequence/rat_undead_combat_2,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/rat_undead_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/target_scan/closest/rat_undead_lead_1
+	converted_from = /datum/ai_controller/rat/undead
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 10
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+		BB_RAT_SUMMON_READY = TRUE,
+	)
+
+/datum/behavior_tree/node/sequence/rat_undead_summoned_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/rat_undead_summoned_lead_1
+	child = /datum/behavior_tree/node/selector/rat_undead_summoned_inner
+
+/datum/behavior_tree/node/selector/rat_undead_summoned_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/rat_undead_summoned_bash_combat,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/rat_undead_summoned_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/target_scan/closest/rat_undead_summoned_lead_1
+	converted_from = /datum/ai_controller/rat/undead/summoned
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 10
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+		BB_RAT_SUMMON_READY = TRUE,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/rat/big_rat_after_1
+	child = /datum/behavior_tree/node/selector/big_rat_after_1_logic
+
+/datum/behavior_tree/node/sequence/big_rat_after_1_x_combat_0
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/big_rat_after_1_x_dead_bodies_eat_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
+	)
+
+/datum/behavior_tree/node/decorator/fall_through/big_rat_after_1_x_dead_bodies_find_2
+	child = /datum/behavior_tree/node/action/find/dead_bodies
+
+/datum/behavior_tree/node/sequence/big_rat_after_1_x_food_eat_3
+	my_nodes = list(
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/decorator/fall_through/big_rat_after_1_x_food_find_4
+	child = /datum/behavior_tree/node/action/find/food/rat
+
+/datum/behavior_tree/node/selector/big_rat_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/big_rat_after_1_x_combat_0,
+		/datum/behavior_tree/node/sequence/big_rat_after_1_x_dead_bodies_eat_1,
+		/datum/behavior_tree/node/decorator/fall_through/big_rat_after_1_x_dead_bodies_find_2,
+		/datum/behavior_tree/node/sequence/big_rat_after_1_x_food_eat_3,
+		/datum/behavior_tree/node/decorator/fall_through/big_rat_after_1_x_food_find_4,
+	)
+
+/datum/behavior_tree/node/selector/big_rat_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/flee,
+		/datum/behavior_tree/node/decorator/service/target_scan/rat/big_rat_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/big_rat_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/big_rat_logic,
+	)
+	converted_from = /datum/ai_controller/big_rat
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/simple_skeleton_after_1
+	child = /datum/behavior_tree/node/selector/simple_skeleton_after_1_logic
+
+/datum/behavior_tree/node/sequence/simple_skeleton_after_1_x_combat_0
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/simple_skeleton_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/simple_skeleton_after_1_x_combat_0,
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+	)
+
+/datum/behavior_tree/node/selector/simple_skeleton_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/simple_skeleton_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/simple_skeleton_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/simple_skeleton_logic,
+	)
+	converted_from = /datum/ai_controller/simple_skeleton
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/skeleton_spear_after_1
+	child = /datum/behavior_tree/node/selector/skeleton_spear_after_1_logic
+
+/datum/behavior_tree/node/selector/skeleton_spear_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/spacing/melee,
+		/datum/behavior_tree/node/action/melee/static,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_spear_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/skeleton_spear_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_spear_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/skeleton_spear_logic,
+	)
+	converted_from = /datum/ai_controller/skeleton_spear
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/aggro_scan/skeleton_ranged_after_1
+	child = /datum/behavior_tree/node/selector/skeleton_ranged_after_1_logic
+
+/datum/behavior_tree/node/selector/skeleton_ranged_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/ranged,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_ranged_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/aggro_scan/skeleton_ranged_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_ranged_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/skeleton_ranged_logic,
+	)
+	converted_from = /datum/ai_controller/skeleton_ranged
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/simple_skeleton_event_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic/event_loc,
+		/datum/behavior_tree/node/action/travel/and_clear_target,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/simple_skeleton_event_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/closest
+	child = /datum/behavior_tree/node/selector/simple_skeleton_event_inner
+	converted_from = /datum/ai_controller/simple_skeleton/event
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/skeleton_spear_event_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic/event_loc,
+		/datum/behavior_tree/node/action/travel/and_clear_target,
+		/datum/behavior_tree/node/action/spacing/melee,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_spear_event_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/closest
+	child = /datum/behavior_tree/node/selector/skeleton_spear_event_inner
+	converted_from = /datum/ai_controller/skeleton_spear/event
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/skeleton_ranged_event_after_1
+	child = /datum/behavior_tree/node/selector/skeleton_ranged_event_after_1_logic
+
+/datum/behavior_tree/node/selector/skeleton_ranged_event_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/travel/and_clear_target,
+		/datum/behavior_tree/node/action/spacing/ranged,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_ranged_event_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/ranged,
+		/datum/behavior_tree/node/decorator/service/target_scan/closest/skeleton_ranged_event_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/skeleton_ranged_event_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/skeleton_ranged_event_logic,
+	)
+	converted_from = /datum/ai_controller/skeleton_ranged/event
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/spirit_vengeance_combat_1
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/spirit_vengeance_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/sequence/spirit_vengeance_combat_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/spirit_vengeance_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/spirit_vengeance_logic,
+	)
+	converted_from = /datum/ai_controller/spirit_vengeance
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/sequence/troll_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/troll_dead_bodies_4
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/dead_bodies,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
+	)
+
+/datum/behavior_tree/node/sequence/troll_food_5
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/selector/troll_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic,
+		/datum/behavior_tree/node/sequence/troll_combat_2,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/sequence/troll_dead_bodies_4,
+		/datum/behavior_tree/node/sequence/troll_food_5,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/troll_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/troll_inner
+	converted_from = /datum/ai_controller/troll
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/troll_cave_combat_3
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/sequence/troll_cave_dead_bodies_5
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/dead_bodies,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
+	)
+
+/datum/behavior_tree/node/sequence/troll_cave_food_6
+	my_nodes = list(
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
+	)
+
+/datum/behavior_tree/node/selector/troll_cave_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/melee/opportunistic,
+		/datum/behavior_tree/node/action/ability/continue_planning,
+		/datum/behavior_tree/node/sequence/troll_cave_combat_3,
+		/datum/behavior_tree/node/action/self_recovery,
+		/datum/behavior_tree/node/sequence/troll_cave_dead_bodies_5,
+		/datum/behavior_tree/node/sequence/troll_cave_food_6,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/troll_cave_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/selector/troll_cave_inner
+	converted_from = /datum/ai_controller/troll_cave
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/sequence/undead_troll_combat_2
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/undead_troll_lead_1
+	child = /datum/behavior_tree/node/selector/undead_troll_inner
+
+/datum/behavior_tree/node/selector/undead_troll_inner
+	my_nodes = list(
+		/datum/behavior_tree/node/decorator/fall_through/obstruction_bash,
+		/datum/behavior_tree/node/action/ability,
+		/datum/behavior_tree/node/sequence/undead_troll_combat_2,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/undead_troll_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/aggro_scan
+	child = /datum/behavior_tree/node/decorator/service/target_scan/closest/undead_troll_lead_1
+	converted_from = /datum/ai_controller/undead_troll
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 10
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic/allow_items(),
+	)
+
+/datum/behavior_tree/node/decorator/service/target_scan/closest/undead_after_1
+	child = /datum/behavior_tree/node/selector/undead_after_1_logic
+
+/datum/behavior_tree/node/sequence/undead_after_1_x_bash_combat
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+		/datum/behavior_tree/node/action/melee,
+	)
+
+/datum/behavior_tree/node/selector/undead_after_1_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/undead_after_1_x_bash_combat,
+	)
+
+/datum/behavior_tree/node/selector/undead_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/action/minion,
+		/datum/behavior_tree/node/decorator/service/target_scan/closest/undead_after_1,
+		/datum/behavior_tree/node/selector/appended_tails,
+	)
+
+/datum/behavior_tree/node/selector/undead_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/undead_logic,
+	)
+	converted_from = /datum/ai_controller/undead
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/undead_wolf_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/undead_logic,
+	)
+	converted_from = /datum/ai_controller/undead/wolf
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/undead_fox_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/undead_logic,
+	)
+	converted_from = /datum/ai_controller/undead/fox
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/undead_cabbit_tree
+	my_nodes = list(
+		/datum/behavior_tree/node/selector/undead_logic,
+	)
+	converted_from = /datum/ai_controller/undead/cabbit
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/decorator/fall_through/obstruction_bash
+	child = /datum/behavior_tree/node/sequence/obstruction_bash
+
+/datum/behavior_tree/node/sequence/obstruction_bash
+	my_nodes = list(
+		/datum/behavior_tree/node/action/has_current_target,
+		/datum/behavior_tree/node/action/attack_obstructions,
+	)
+
+/bt_action/find/food/rat
+	search_range = 3
+
+/datum/behavior_tree/node/action/find/food/rat
+	my_action = /bt_action/find/food/rat
+
+/datum/behavior_tree/node/selector/dragger_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/target_scan/closest
+	child = /datum/behavior_tree/node/selector/haunt_inner
+	converted_from = /datum/ai_controller/dragger
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/generic_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/retaliate_scan/nearest
+	child = /datum/behavior_tree/node/selector/generic_logic
+	converted_from = /datum/ai_controller/generic
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	can_climb_structures = FALSE
+	idle_walk_chance = 5
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/generic_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/forage,
+		/datum/behavior_tree/node/action/self_recovery/animal,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)
+
+/datum/behavior_tree/node/selector/generic_goat_tree
+	parent_type = /datum/behavior_tree/node/decorator/service/retaliate_scan
+	child = /datum/behavior_tree/node/selector/generic_goat_logic
+	converted_from = /datum/ai_controller/generic/goat
+	sync_dispatch = TRUE
+	movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree/converted
+	idle_walk_chance = 5
+	initial_blackboard = list(
+		BB_TARGETTING_DATUM = new /datum/targetting_datum/basic(),
+	)
+
+/datum/behavior_tree/node/selector/generic_goat_logic
+	my_nodes = list(
+		/datum/behavior_tree/node/sequence/forage,
+		/datum/behavior_tree/node/selector/appended_tails,
+		/datum/behavior_tree/node/action/idle_walk,
+	)

@@ -1,22 +1,18 @@
-// Human NPC archery shared by the human_npc controller, the planner tree and the native tree; it reads and writes whichever brain the pawn has through the ai_bb accessors.
+// Human NPC archery shared by the human_npc controller and the human tree; it reads and writes whichever brain the pawn has through the ai_bb accessors.
 
 /// Moves the pawn's brain toward `goal`, kept until replaced or held.
 /mob/living/proc/ai_move_toward(atom/goal)
 	if(ai_controller)
 		ai_controller.set_movement_target("archery", goal)
-	else if(ai_root?.planner)
-		ai_root.set_movement_target("archery", goal)
 	else if(ai_root)
-		ai_root.blackboard[BB_NATIVE_MOVE_GOAL] = goal
+		ai_root.blackboard[AIBLK_MOVE_GOAL] = goal
 
 /// Stops the pawn's brain moving toward its movement target.
 /mob/living/proc/ai_hold_position()
 	if(ai_controller)
 		ai_controller.ai_movement.stop_moving_towards(ai_controller)
-	else if(ai_root?.planner)
-		ai_root.ai_movement.stop_moving_towards(ai_root)
 	else if(ai_root)
-		ai_root.blackboard -= BB_NATIVE_MOVE_GOAL
+		ai_root.blackboard -= AIBLK_MOVE_GOAL
 		if(ai_root.path || ai_root.move_destination)
 			clear_ai_path()
 

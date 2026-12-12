@@ -64,13 +64,6 @@
 	if(living_pawn.pulledby)
 		return FALSE
 
-/mob/living/carbon/human/proc/upgrade_ai_controller(new_controller_type)
-	if(!ispath(new_controller_type, /datum/ai_controller))
-		CRASH("upgrade_ai_controller called with non-controller typepath: [new_controller_type]")
-	if(HAS_TRAIT(src, TRAIT_AI_DISABLED))
-		return
-	ai_upgrade_brain(new_controller_type)
-
 /// Melee-only human NPC. Same as base — the base class is already melee-focused since it
 /datum/ai_controller/human_npc/melee
 

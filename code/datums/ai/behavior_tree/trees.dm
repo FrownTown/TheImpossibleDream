@@ -52,9 +52,6 @@
 /datum/behavior_tree/node/parallel/root/New(typepath, mob/owner)
 
 	tree_typepath = typepath
-	if(ispath(typepath, /datum/behavior_tree/node/planner))
-		setup_planner(typepath, owner)
-		return
 	main_node = new /datum/behavior_tree/node/sequence/main(typepath)
 	var/datum/behavior_tree/node/tree_type = typepath
 	var/movement_type = initial(tree_type.movement_tree_type)

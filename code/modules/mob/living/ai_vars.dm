@@ -69,9 +69,56 @@
 	if(!ai_root || !get_turf(src) || IsKnockdown() || IsParalyzed())
 		return FALSE
 	SSai.WakeUp(src)
+	cancel_ai_path_request()
 	ai_root.path = null
 	ai_root.move_destination = null
 	return FALSE
+
+/mob/living/proc/submit_ai_path(atom/destination, turf/dest_turf, stop_short)
+	var/request = nav_native_submit(src, dest_turf, 0, stop_short, src)
+	if(!request)
+		return FALSE
+	cancel_ai_path_request()
+	SSai.path_searches++
+	ai_root.path_request_id = request
+	ai_root.path_request_dest = destination
+	ai_root.path_request_turf = dest_turf
+	ai_root.path_request_stop = stop_short
+	return TRUE
+
+/mob/living/proc/cancel_ai_path_request()
+	if(!ai_root?.path_request_id)
+		return
+	nav_native_cancel(ai_root.path_request_id)
+	ai_root.path_request_id = 0
+	ai_root.path_request_dest = null
+	ai_root.path_request_turf = null
+
+/mob/living/proc/collect_ai_path()
+	var/datum/behavior_tree/node/parallel/root/root = ai_root
+	var/raw = nav_native_poll(root.path_request_id)
+	if(isnum(raw))
+		return FALSE
+	var/atom/destination = root.path_request_dest
+	var/turf/dest_turf = root.path_request_turf
+	var/stop_short = root.path_request_stop
+	root.path_request_id = 0
+	root.path_request_dest = null
+	root.path_request_turf = null
+	var/list/found = islist(raw) ? nav_native_steps(raw, src, dest_turf, stop_short, stop_short, 0, null) : null
+	if(!length(found) || QDELETED(destination))
+		root.path_request_refused = dest_turf
+		return FALSE
+	SSnav.paths_served++
+	SSnav.paths_async++
+	root.path = found
+	root.path_goal_turf = dest_turf
+	root.move_destination = destination
+	ai_claim_path_end(found)
+	if(root.blackboard)
+		root.blackboard -= AIBLK_FAILED_PATH_DEST
+		root.blackboard -= AIBLK_FAILED_PATH_TIME
+	return TRUE
 
 /mob/living/proc/set_ai_path_to(atom/destination)
 	if(!destination)
@@ -169,7 +216,13 @@
 		ai_root.path = null
 		ai_root.move_destination = null
 		return FALSE
-	ai_root.path = bt_find_path(start_turf, dest_turf, isturf(destination) ? 0 : 1)
+	var/stop_short = isturf(destination) ? 0 : 1
+	if(ai_root.path_request_id && ai_root.path_request_turf == dest_turf)
+		return FALSE
+	if(start_turf.z == dest_turf.z && get_dist(start_turf, dest_turf) > BT_PATH_SYNC_RANGE && ai_root.path_request_refused != dest_turf && submit_ai_path(destination, dest_turf, stop_short))
+		return FALSE
+	ai_root.path_request_refused = null
+	ai_root.path = bt_find_path(start_turf, dest_turf, stop_short)
 	ai_root.path_goal_turf = length(ai_root.path) ? dest_turf : null
 
 	if(length(ai_root.path) > 0)

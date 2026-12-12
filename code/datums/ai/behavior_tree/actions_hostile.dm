@@ -1,8 +1,5 @@
-#define NATIVE_MAX_PATH_FAILURES 12
-#define NATIVE_CLIMB_INTERVAL 10 SECONDS
-#define NATIVE_DEADITE_MIGRATION_PATH "deadite_migration_path"
-#define NATIVE_DEADITE_MIGRATION_TARGET "deadite_migration_target"
-#define NATIVE_DEADITE_TRAVEL_TARGET "deadite_travel_target"
+#define AI_MAX_PATH_FAILURES 12
+#define AI_CLIMB_INTERVAL 10 SECONDS
 
 /datum/behavior_tree/node
 	var/movement_tree_type = /datum/behavior_tree/node/sequence/movement_tree
@@ -41,31 +38,31 @@
 			user.clear_ai_path()
 			return NODE_SUCCESS
 		next_step = root.path[1]
-	root.native_advance_movement_cooldown()
+	root.advance_next_move_tick()
 	if(get_dist(user, next_step) > 1)
 		user.clear_ai_path()
-		native_step_failed(user, root)
+		step_failed(user, root)
 		return NODE_FAILURE
 	if(step(user, get_dir(user, next_step)))
-		root.native_path_failures = 0
+		root.path_failures = 0
 		var/turf/landed = get_turf(user)
 		if(landed.z == current_turf.z && landed.x != current_turf.x && landed.y != current_turf.y)
 			root.next_move_tick += root.next_move_delay
 			user.set_glide_size(DELAY_TO_GLIDE_SIZE(root.next_move_delay * 2))
 		return NODE_SUCCESS
-	if(world.time >= root.native_next_climb && native_climb(user, next_step, current_turf))
-		root.native_next_climb = world.time + NATIVE_CLIMB_INTERVAL
-	native_step_failed(user, root)
+	if(root.can_climb_structures && world.time >= root.next_climb && climb(user, next_step, current_turf))
+		root.next_climb = world.time + AI_CLIMB_INTERVAL
+	step_failed(user, root)
 	return NODE_FAILURE
 
-/bt_action/process_movement/converted/proc/native_step_failed(mob/living/user, datum/behavior_tree/node/parallel/root/root)
-	root.native_path_failures++
-	if(root.native_path_failures < NATIVE_MAX_PATH_FAILURES)
+/bt_action/process_movement/converted/proc/step_failed(mob/living/user, datum/behavior_tree/node/parallel/root/root)
+	root.path_failures++
+	if(root.path_failures < AI_MAX_PATH_FAILURES)
 		return
-	root.native_path_failures = 0
-	root.native_cancel_actions()
+	root.path_failures = 0
+	root.cancel_actions()
 
-/bt_action/process_movement/converted/proc/native_climb(mob/living/user, turf/next_step, turf/current_turf)
+/bt_action/process_movement/converted/proc/climb(mob/living/user, turf/next_step, turf/current_turf)
 	for(var/turf/climb_turf as anything in list(next_step, current_turf))
 		for(var/obj/structure/climbed in climb_turf)
 			if(climbed.climbable)
@@ -87,28 +84,28 @@
 	var/atom/new_target = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
 	if(!new_target || new_target == previous_target)
 		return child.evaluate(npc, target, blackboard)
-	blackboard[BB_NATIVE_TARGET_UNPLANNED] = TRUE
+	blackboard[AIBLK_TARGET_UNPLANNED] = TRUE
 	. = child.evaluate(npc, target, blackboard)
-	blackboard -= BB_NATIVE_TARGET_UNPLANNED
+	blackboard -= AIBLK_TARGET_UNPLANNED
 
 /datum/behavior_tree/node/decorator/service/aggro_scan/service_tick(mob/living/npc, list/blackboard)
-	npc.ai_root?.native_tree?.native_before_scan(npc, blackboard)
-	if((blackboard[BB_NATIVE_SCAN_READY_AT] || 0) > world.time)
+	npc.ai_root?.possessed_tree?.before_scan(npc, blackboard)
+	if((blackboard[AIBLK_SCAN_READY_AT] || 0) > world.time)
 		return FALSE
 	var/datum/behavior_tree/node/parallel/root/root = npc.ai_root
-	if(root.native_tree?.native_scan_blocked(npc, blackboard))
+	if(root.possessed_tree?.scan_blocked(npc, blackboard))
 		return FALSE
-	var/result = native_find_aggro_target(npc, root, blackboard)
+	var/result = find_aggro_target(npc, root, blackboard)
 	// The controller's scan cooldown runs from the scan itself and its behaviour stays queued between passes, so rescans come exactly 2 s apart, not on a pass.
-	blackboard[BB_NATIVE_SCAN_READY_AT] = world.time + 2 SECONDS
-	blackboard[BB_NATIVE_SCANNED] = TRUE
+	blackboard[AIBLK_SCAN_READY_AT] = world.time + 2 SECONDS
+	blackboard[AIBLK_SCANNED] = TRUE
 	if(result != NODE_SUCCESS || QDELETED(npc))
 		return FALSE
 	npc.cmode = TRUE
-	root.native_cancel_actions()
+	root.cancel_actions()
 	return TRUE
 
-/datum/behavior_tree/node/decorator/service/aggro_scan/proc/native_find_aggro_target(mob/living/living_mob, datum/behavior_tree/node/parallel/root/root, list/blackboard)
+/datum/behavior_tree/node/decorator/service/aggro_scan/proc/find_aggro_target(mob/living/living_mob, datum/behavior_tree/node/parallel/root/root, list/blackboard)
 	var/datum/targetting_datum/targetting_datum = blackboard[BB_TARGETTING_DATUM]
 	if(!targetting_datum)
 		CRASH("No target datum was supplied in the blackboard for [living_mob]")
@@ -137,9 +134,6 @@
 			if(!bashing_toward && !targetting_datum.can_attack(living_mob, current_target))
 				root.clear_blackboard_key(BB_HIGHEST_THREAT_MOB)
 				current_target = null
-			if(current_target && living_mob.ai_target_lost_from_sight(current_target))
-				root.clear_blackboard_key(BB_HIGHEST_THREAT_MOB)
-				current_target = null
 			if(current_target && get_dist(living_mob, living_target) > maintain_range)
 				var/last_hit = blackboard["bb_last_ranged_hit_time"] || 0
 				var/mob/last_shooter = blackboard["bb_last_ranged_attacker"]
@@ -156,9 +150,9 @@
 	root.clear_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET)
 	if(living_mob.pet_passive)
 		return NODE_FAILURE
-	return native_scan_for_new_targets(living_mob, root, blackboard, targetting_datum)
+	return scan_for_new_targets(living_mob, root, blackboard, targetting_datum)
 
-/datum/behavior_tree/node/decorator/service/aggro_scan/proc/native_scan_for_new_targets(mob/living/living_mob, datum/behavior_tree/node/parallel/root/root, list/blackboard, datum/targetting_datum/targetting_datum)
+/datum/behavior_tree/node/decorator/service/aggro_scan/proc/scan_for_new_targets(mob/living/living_mob, datum/behavior_tree/node/parallel/root/root, list/blackboard, datum/targetting_datum/targetting_datum)
 	var/aggro_range = blackboard[BB_AGGRO_RANGE] || 9
 	var/list/potential_targets = viewers(aggro_range, living_mob) - living_mob
 	if(!length(potential_targets))
@@ -188,7 +182,7 @@
 	if(!length(filtered_targets))
 		return NODE_FAILURE
 
-	var/mob/living/chosen_target = native_pick_spread_target(living_mob, length(client_targets) ? client_targets : filtered_targets, ally_focus)
+	var/mob/living/chosen_target = pick_spread_target(living_mob, length(client_targets) ? client_targets : filtered_targets, ally_focus)
 	if(!chosen_target)
 		chosen_target = pick(filtered_targets)
 
@@ -212,7 +206,7 @@
 	root.set_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET, chosen_target)
 	return NODE_SUCCESS
 
-/datum/behavior_tree/node/decorator/service/aggro_scan/proc/native_pick_spread_target(mob/living/living_mob, list/candidates, list/ally_focus)
+/datum/behavior_tree/node/decorator/service/aggro_scan/proc/pick_spread_target(mob/living/living_mob, list/candidates, list/ally_focus)
 	if(!length(candidates))
 		return null
 	if(length(candidates) == 1)
@@ -227,51 +221,189 @@
 		weights[candidate] = max(1, round(weight))
 	return pickweight(weights)
 
+/datum/behavior_tree/node/decorator/service/retaliate_scan
+	var/vision_range = 9
+	var/fleeing_only = FALSE
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/nearest
+	fleeing_only = TRUE
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/evaluate(mob/living/npc, atom/target, list/blackboard)
+	service_tick(npc, blackboard)
+	return child.evaluate(npc, target, blackboard)
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/service_tick(mob/living/npc, list/blackboard)
+	if(fleeing_only && !blackboard[BB_BASIC_MOB_FLEEING])
+		return FALSE
+	if((blackboard[AIBLK_RETALIATE_READY_AT] || 0) > world.time)
+		return FALSE
+	blackboard[AIBLK_RETALIATE_READY_AT] = world.time + 2 SECONDS
+	retaliate(npc, npc.ai_root, blackboard)
+	return FALSE
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/proc/retaliate(mob/living/npc, datum/behavior_tree/node/parallel/root/root, list/blackboard)
+	var/datum/targetting_datum/targetting_datum = blackboard[BB_TARGETTING_DATUM]
+	if(!targetting_datum)
+		CRASH("No target datum was supplied in the blackboard for [npc]")
+	var/mob/living/targetted = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
+	if(blackboard[BB_BASIC_MOB_TAMED] && !QDELETED(targetted) && prob(23))
+		npc.visible_message(span_notice("[npc] calms down."))
+		root.clear_blackboard_key(BB_BASIC_MOB_RETALIATE_LIST)
+		root.clear_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET)
+		root.cancel_actions()
+		return
+	var/list/shitlist = blackboard[BB_BASIC_MOB_RETALIATE_LIST]
+	if(!length(shitlist))
+		return
+	if(!QDELETED(targetted) && (locate(targetted) in shitlist) && targetting_datum.can_attack(npc, targetted, vision_range))
+		return
+	var/list/enemies = list()
+	for(var/mob/living/living_target in shitlist)
+		if(living_target.rogue_sneaking)
+			continue
+		if(!npc.npc_detect_sneak(living_target, (npc.health <= npc.maxHealth * 50) ? 30 : 0))
+			continue
+		if(!targetting_datum.can_attack(npc, living_target))
+			continue
+		enemies += living_target
+	if(!length(enemies))
+		root.clear_blackboard_key(BB_BASIC_MOB_RETALIATE_LIST)
+		root.clear_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET)
+		return
+	var/atom/new_target = pick_target(npc, enemies)
+	root.set_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET, new_target)
+	var/atom/hiding = targetting_datum.find_hidden_mobs(npc, new_target)
+	if(hiding)
+		root.set_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION, hiding)
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/proc/pick_target(mob/living/npc, list/enemies)
+	return pick(enemies)
+
+/datum/behavior_tree/node/decorator/service/retaliate_scan/nearest/pick_target(mob/living/npc, list/enemies)
+	return get_closest_atom(/atom, enemies, get_turf(npc))
+
+/bt_action/self_recovery
+	interruptible = FALSE
+	var/heal_message = "'s wounds begin to knit and mend."
+	var/bleed_clot = 0.02
+	var/brute_heal = 0.10
+
+/bt_action/self_recovery/animal
+	heal_message = " licks their wounds."
+
+/bt_action/self_recovery/humanoid
+	heal_message = " tends to their wounds."
+
+/bt_action/self_recovery/evaluate(mob/living/user, atom/target, list/blackboard)
+	if(blackboard[AIBLK_RECOVERING])
+		return NODE_RUNNING
+	var/turf/current_turf = get_turf(user)
+	if(user.doing || !user.get_bleed_rate() || !user.getBruteLoss() || !current_turf?.can_traverse_safely(user))
+		return NODE_FAILURE
+	if((blackboard[AIBLK_RECOVER_READY_AT] || 0) > world.time)
+		return NODE_RUNNING
+	blackboard[AIBLK_RECOVERING] = TRUE
+	INVOKE_ASYNC(src, PROC_REF(recuperate), user)
+	return NODE_RUNNING
+
+/bt_action/self_recovery/proc/recuperate(mob/living/simple_animal/user)
+	if(!QDELETED(user) && !user.doing)
+		var/max_hp = user.maxHealth
+		user.visible_message(span_danger("[user][heal_message]"))
+		if(do_after(user, 8 SECONDS, target = user))
+			user.bleed_rate = clamp(user.bleed_rate - (max_hp * bleed_clot), 0, max_hp)
+			user.adjustBruteLoss(max_hp * -brute_heal)
+			user.health = clamp(user.health, 0, max_hp)
+			user.adjust_fire_stacks(-1)
+			user.blood_volume += user.blood_volume + 5
+			user.blood_volume = clamp(user.blood_volume, 0, BLOOD_VOLUME_NORMAL)
+	if(QDELETED(user) || !user.ai_root)
+		return
+	user.ai_root.blackboard -= AIBLK_RECOVERING
+	user.ai_root.blackboard[AIBLK_RECOVER_READY_AT] = world.time + 2 SECONDS
+
+/bt_action/idle_walk
+	idle = TRUE
+
+/bt_action/idle_walk/evaluate(mob/living/user, atom/target, list/blackboard)
+	user.ai_root.idle_step()
+	return NODE_RUNNING
+
+/datum/behavior_tree/node/parallel/root/proc/idle_step()
+	if(!idle_walk_chance || QDELETED(pawn) || pawn.stat >= UNCONSCIOUS)
+		return
+	if(blackboard[BB_BASIC_MOB_FOOD_TARGET])
+		return
+	var/mob/living/simple_animal/simple_mob = pawn
+	if(istype(simple_mob) && simple_mob.binded)
+		return
+	if(pawn.doing)
+		return
+	if(prob(idle_walk_chance) && (pawn.mobility_flags & MOBILITY_MOVE) && isturf(pawn.loc) && !pawn.pulledby)
+		var/turf/target_turf = get_step(pawn, pick(GLOB.alldirs))
+		if(target_turf?.can_traverse_safely(pawn))
+			step_towards(pawn, target_turf)
+
+/datum/behavior_tree/node/action/self_recovery
+	my_action = /bt_action/self_recovery
+
+/datum/behavior_tree/node/action/self_recovery/animal
+	my_action = /bt_action/self_recovery/animal
+
+/datum/behavior_tree/node/action/self_recovery/humanoid
+	my_action = /bt_action/self_recovery/humanoid
+
+/datum/behavior_tree/node/action/idle_walk
+	my_action = /bt_action/idle_walk
+
 /datum/behavior_tree/node/action/has_current_target
 	my_action = /bt_action/has_current_target
 
-/datum/behavior_tree/node/action/native_melee/circler
-	my_action = /bt_action/native_melee/circler
+/datum/behavior_tree/node/action/melee
+	my_action = /bt_action/melee
+
+/datum/behavior_tree/node/action/melee/circler
+	my_action = /bt_action/melee/circler
 
 /bt_action/has_current_target/evaluate(mob/living/user, atom/target, list/blackboard)
-	if(blackboard[BB_NATIVE_TARGET_UNPLANNED])
+	if(blackboard[AIBLK_TARGET_UNPLANNED])
 		return NODE_FAILURE
 	return QDELETED(blackboard[BB_BASIC_MOB_CURRENT_TARGET]) ? NODE_FAILURE : NODE_SUCCESS
 
-/bt_action/native_melee
+/bt_action/melee
 	var/sidestep_chance = 15
 	var/sidestep_seeks_flank = FALSE
 
-/bt_action/native_melee/circler
+/bt_action/melee/circler
 	sidestep_seeks_flank = TRUE
 
-/bt_action/native_melee/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/melee/evaluate(mob/living/user, atom/target, list/blackboard)
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
 	var/atom/current_target = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
-	if(QDELETED(current_target) || !root.native_target_in_leash(current_target))
+	if(QDELETED(current_target) || !root.target_in_leash(current_target))
 		abort(user, blackboard)
 		return NODE_SUCCESS
-	if(blackboard[BB_NATIVE_SWING_AT])
+	if(blackboard[AIBLK_SWING_AT])
 		return NODE_RUNNING
 	if(get_dist(user, current_target) <= 1 && user.CanReach(current_target))
 		if(root.path || root.move_destination)
 			user.clear_ai_path()
-		if(user.doing || (blackboard[BB_NATIVE_MELEE_READY_AT] || 0) > world.time)
+		if(user.doing || (blackboard[AIBLK_MELEE_READY_AT] || 0) > world.time)
 			return NODE_RUNNING
 		return begin_swing(user, root, current_target, blackboard)
 	if(root.move_destination != current_target || !length(root.path))
 		if(!user.set_ai_path_to(current_target))
-			native_step_toward(user, root, current_target)
+			step_toward(user, root, current_target)
 	return NODE_RUNNING
 
-/bt_action/native_melee/proc/native_step_toward(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target)
+/bt_action/melee/proc/step_toward(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target)
 	var/turf/next_step = get_step_towards(user, current_target)
 	if(!next_step || next_step.is_blocked_turf(exclude_mobs = TRUE, source_atom = user))
 		return
 	root.path = list(next_step)
 	root.move_destination = current_target
 
-/bt_action/native_melee/proc/begin_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
+/bt_action/melee/proc/begin_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
 	var/datum/targetting_datum/targetting_datum = blackboard[BB_TARGETTING_DATUM]
 	if(!targetting_datum.can_attack(user, current_target) || current_target == user)
 		abort(user, blackboard)
@@ -286,26 +418,26 @@
 		return NODE_SUCCESS
 	user.a_intent = pick(user.possible_a_intents)
 	var/reaction_time = user.npc_reaction_time()
-	blackboard[BB_NATIVE_SWING_TURF] = get_turf(current_target)
-	blackboard[BB_NATIVE_SWING_AT] = world.time + reaction_time
+	blackboard[AIBLK_SWING_TURF] = get_turf(current_target)
+	blackboard[AIBLK_SWING_AT] = world.time + reaction_time
 	INVOKE_ASYNC(src, PROC_REF(timed_resolve), user, current_target, reaction_time)
 	return NODE_RUNNING
 
-/bt_action/native_melee/proc/timed_resolve(mob/living/user, atom/current_target, reaction_time)
+/bt_action/melee/proc/timed_resolve(mob/living/user, atom/current_target, reaction_time)
 	sleep(reaction_time)
 	if(QDELETED(user) || !user.ai_root)
 		return
 	var/list/blackboard = user.ai_root.blackboard
-	if(!blackboard[BB_NATIVE_SWING_AT])
+	if(!blackboard[AIBLK_SWING_AT])
 		return
 	if(QDELETED(current_target))
-		blackboard -= BB_NATIVE_SWING_AT
-		blackboard -= BB_NATIVE_SWING_TURF
+		blackboard -= AIBLK_SWING_AT
+		blackboard -= AIBLK_SWING_TURF
 		return
 	resolve_swing(user, user.ai_root, current_target, blackboard)
 
-/bt_action/native_melee/proc/resolve_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
-	var/atom/swing_at = user.pick_swing_target(current_target, blackboard[BB_NATIVE_SWING_TURF], blackboard[BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION])
+/bt_action/melee/proc/resolve_swing(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target, list/blackboard)
+	var/atom/swing_at = user.pick_swing_target(current_target, blackboard[AIBLK_SWING_TURF], blackboard[BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION])
 	if(!swing_at)
 		end_swing(blackboard)
 		abort(user, blackboard)
@@ -313,7 +445,7 @@
 	if(world.time >= user.next_move && !user.claim_pack_swing(current_target))
 		end_swing(blackboard)
 		return TRUE
-	native_swing(user, swing_at)
+	swing(user, swing_at)
 	if(QDELETED(user) || !user.ai_root)
 		return FALSE
 	if(prob(sidestep_chance))
@@ -321,18 +453,18 @@
 	end_swing(blackboard)
 	return TRUE
 
-/bt_action/native_melee/proc/end_swing(list/blackboard)
-	blackboard -= BB_NATIVE_SWING_AT
-	blackboard -= BB_NATIVE_SWING_TURF
-	blackboard[BB_NATIVE_MELEE_READY_AT] = world.time + 0.2 SECONDS
+/bt_action/melee/proc/end_swing(list/blackboard)
+	blackboard -= AIBLK_SWING_AT
+	blackboard -= AIBLK_SWING_TURF
+	blackboard[AIBLK_MELEE_READY_AT] = world.time + 0.2 SECONDS
 
-/bt_action/native_melee/proc/native_swing(mob/living/user, atom/swing_at)
+/bt_action/melee/proc/swing(mob/living/user, atom/swing_at)
 	user.ClickOn(swing_at, list())
 
-/bt_action/native_melee/abort(mob/living/user, list/blackboard)
+/bt_action/melee/abort(mob/living/user, list/blackboard)
 	SSai.release_claim(user)
-	blackboard -= BB_NATIVE_SWING_AT
-	blackboard -= BB_NATIVE_SWING_TURF
+	blackboard -= AIBLK_SWING_AT
+	blackboard -= AIBLK_SWING_TURF
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
 	if(!root)
 		return
@@ -341,27 +473,27 @@
 	if(root.path || root.move_destination)
 		user.clear_ai_path()
 
-/bt_action/native_fleeing/evaluate(mob/living/user, atom/target, list/blackboard)
-	if(blackboard[BB_NATIVE_TARGET_UNPLANNED])
+/bt_action/fleeing/evaluate(mob/living/user, atom/target, list/blackboard)
+	if(blackboard[AIBLK_TARGET_UNPLANNED])
 		return NODE_FAILURE
 	if(blackboard[BB_BASIC_MOB_FLEEING] && !QDELETED(blackboard[BB_BASIC_MOB_CURRENT_TARGET]))
 		return NODE_SUCCESS
 	return NODE_FAILURE
 
-/bt_action/native_run_away
+/bt_action/run_away
 	var/run_distance = 8
 
-/bt_action/native_run_away/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/run_away/evaluate(mob/living/user, atom/target, list/blackboard)
 	var/atom/flee_from = blackboard[BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION] || blackboard[BB_BASIC_MOB_CURRENT_TARGET]
 	if(QDELETED(flee_from))
 		abort(user, blackboard)
 		return NODE_SUCCESS
-	if(!blackboard[BB_NATIVE_FLEE_TO] && !plot_path_away_from(user, flee_from, blackboard))
+	if(!blackboard[AIBLK_FLEE_TO] && !plot_path_away_from(user, flee_from, blackboard))
 		return NODE_SUCCESS
 	if(!can_see(user, flee_from, run_distance))
 		abort(user, blackboard)
 		return NODE_SUCCESS
-	var/turf/flee_to = blackboard[BB_NATIVE_FLEE_TO]
+	var/turf/flee_to = blackboard[AIBLK_FLEE_TO]
 	if(!in_range(user, flee_to))
 		if(!length(user.ai_root.path))
 			user.set_ai_path_to(flee_to)
@@ -371,7 +503,7 @@
 	abort(user, blackboard)
 	return NODE_SUCCESS
 
-/bt_action/native_run_away/proc/plot_path_away_from(mob/living/user, atom/flee_from, list/blackboard)
+/bt_action/run_away/proc/plot_path_away_from(mob/living/user, atom/flee_from, list/blackboard)
 	var/turf/target_destination = get_turf(user)
 	var/static/list/offset_angles = list(45, 90, 135, 180, 225, 270)
 	for(var/angle in offset_angles)
@@ -386,11 +518,11 @@
 			break
 	if(target_destination == get_turf(user))
 		return FALSE
-	blackboard[BB_NATIVE_FLEE_TO] = target_destination
+	blackboard[AIBLK_FLEE_TO] = target_destination
 	user.set_ai_path_to(target_destination)
 	return TRUE
 
-/bt_action/native_run_away/proc/get_furthest_turf(atom/source, angle, atom/flee_from)
+/bt_action/run_away/proc/get_furthest_turf(atom/source, angle, atom/flee_from)
 	var/turf/return_turf
 	for(var/i in 1 to run_distance)
 		var/turf/test_destination = get_ranged_target_turf_direct(source, flee_from, range = i, offset = angle)
@@ -399,16 +531,16 @@
 		return_turf = test_destination
 	return return_turf
 
-/bt_action/native_run_away/abort(mob/living/user, list/blackboard)
-	if(!blackboard[BB_NATIVE_FLEE_TO])
+/bt_action/run_away/abort(mob/living/user, list/blackboard)
+	if(!blackboard[AIBLK_FLEE_TO])
 		return
-	blackboard -= BB_NATIVE_FLEE_TO
+	blackboard -= AIBLK_FLEE_TO
 	user.clear_ai_path()
 
-/bt_action/native_call_reinforcements
+/bt_action/converted_call_reinforcements
 	var/reinforcements_range = 12
 
-/bt_action/native_call_reinforcements/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/converted_call_reinforcements/evaluate(mob/living/user, atom/target, list/blackboard)
 	if(user.stat != CONSCIOUS || !ismob(blackboard[BB_BASIC_MOB_CURRENT_TARGET]))
 		return NODE_SUCCESS
 	if(blackboard[BB_BASIC_MOB_REINFORCEMENTS_COOLDOWN] > world.time || blackboard[BB_BASIC_MOB_TAMED])
@@ -422,30 +554,30 @@
 	perform_reinforcements(user, blackboard)
 	return NODE_SUCCESS
 
-/bt_action/native_call_reinforcements/proc/perform_reinforcements(mob/living/user, list/blackboard)
+/bt_action/converted_call_reinforcements/proc/perform_reinforcements(mob/living/user, list/blackboard)
 	for(var/mob/other_mob in get_hearers_in_view(reinforcements_range, user))
 		if(other_mob != user && user.faction_check_mob(target = other_mob, exact_match = FALSE) && other_mob.has_ai_brain() && !other_mob.ai_bb_get(BB_BASIC_MOB_TAMED))
 			other_mob.ai_answer_reinforcements(user, blackboard[BB_BASIC_MOB_CURRENT_TARGET])
 	user.ai_root.set_blackboard_key(BB_BASIC_MOB_REINFORCEMENTS_COOLDOWN, world.time + 30 SECONDS)
 
-/bt_action/native_attack_obstructions
+/bt_action/attack_obstructions
 	var/can_attack_turfs = FALSE
 	var/can_attack_dense_objects = FALSE
 
-/bt_action/native_attack_obstructions/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/attack_obstructions/evaluate(mob/living/user, atom/target, list/blackboard)
 	var/atom/current_target = blackboard[BB_BASIC_MOB_CURRENT_TARGET]
 	if(QDELETED(current_target))
 		return NODE_SUCCESS
 	var/turf/next_step = get_step_towards(user, current_target)
 	if(!next_step.is_blocked_turf(exclude_mobs = TRUE, source_atom = user))
 		return NODE_SUCCESS
-	if((blackboard[BB_NATIVE_OBSTACLE_READY_AT] || 0) > world.time)
+	if((blackboard[AIBLK_OBSTACLE_READY_AT] || 0) > world.time)
 		return NODE_SUCCESS
-	blackboard[BB_NATIVE_OBSTACLE_READY_AT] = world.time + 2 SECONDS
+	blackboard[AIBLK_OBSTACLE_READY_AT] = world.time + 2 SECONDS
 	perform_obstruction_attack(user, current_target, blackboard)
 	return NODE_SUCCESS
 
-/bt_action/native_attack_obstructions/proc/perform_obstruction_attack(mob/living/user, atom/current_target, list/blackboard)
+/bt_action/attack_obstructions/proc/perform_obstruction_attack(mob/living/user, atom/current_target, list/blackboard)
 	if(ishuman(user))
 		var/mob/living/carbon/human/human_pawn = user
 		var/list/possible_intents = list()
@@ -464,7 +596,7 @@
 		return
 	attack_in_direction(user, dir_to_next_step, blackboard)
 
-/bt_action/native_attack_obstructions/proc/attack_in_direction(mob/living/user, direction, list/blackboard)
+/bt_action/attack_obstructions/proc/attack_in_direction(mob/living/user, direction, list/blackboard)
 	var/turf/next_step = get_step(user, direction)
 	if(!next_step.is_blocked_turf(exclude_mobs = TRUE, source_atom = user))
 		return FALSE
@@ -486,7 +618,7 @@
 		return TRUE
 	return FALSE
 
-/bt_action/native_attack_obstructions/proc/can_smash_object(mob/living/user, obj/object)
+/bt_action/attack_obstructions/proc/can_smash_object(mob/living/user, obj/object)
 	if(!object.density && !can_attack_dense_objects)
 		return FALSE
 	if(object.IsObscured())
@@ -498,79 +630,90 @@
 		return FALSE
 	return TRUE
 
-/bt_action/native_find
+/bt_action/find
 	var/set_key
+	var/ready_key
+	var/search_ready_key
+	var/search_field_key
 	var/search_range = 9
 	var/field_range = 7
 	var/watches_corpses = FALSE
 	var/watches_food = FALSE
 	var/watches_weapons = FALSE
 
-/bt_action/native_find/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/find/evaluate(mob/living/user, atom/target, list/blackboard)
 	if(!wants_search(user, blackboard))
 		return NODE_SUCCESS
-	if((blackboard[BB_NATIVE_SEARCH_READY_AT(type)] || 0) > world.time)
+	if((blackboard[search_ready_key] || 0) > world.time)
 		return NODE_SUCCESS
 	var/atom/found = search(user, blackboard)
 	if(found)
 		found_atom(user, found, blackboard)
 		return NODE_SUCCESS
-	if(!blackboard[BB_NATIVE_SEARCH_FIELD(type)])
-		blackboard[BB_NATIVE_SEARCH_FIELD(type)] = new /datum/native_find_watch(user, max(field_range, ROUND_UP(max(getviewsize(world.view)) / 2)), src, user.ai_root)
-	blackboard[BB_NATIVE_SEARCH_READY_AT(type)] = world.time + (blackboard[BB_NATIVE_SEARCH_FIELD(type)] ? 60 SECONDS : 2 SECONDS)
+	if(!blackboard[search_field_key])
+		blackboard[search_field_key] = new /datum/find_watch(user, max(field_range, ROUND_UP(max(getviewsize(world.view)) / 2)), src, user.ai_root)
+	blackboard[search_ready_key] = world.time + (blackboard[search_field_key] ? 60 SECONDS : 2 SECONDS)
 	return NODE_SUCCESS
 
-/bt_action/native_find/proc/wants_search(mob/living/user, list/blackboard)
+/bt_action/find/proc/wants_search(mob/living/user, list/blackboard)
 	return QDELETED(blackboard[set_key])
 
-/bt_action/native_find/proc/search(mob/living/user, list/blackboard)
+/bt_action/find/proc/search(mob/living/user, list/blackboard)
 	return null
 
-/bt_action/native_find/proc/atom_allowed(atom/movable/checking, mob/living/user, list/blackboard)
+/bt_action/find/proc/atom_allowed(atom/movable/checking, mob/living/user, list/blackboard)
 	return FALSE
 
-/bt_action/native_find/proc/found_atom(mob/living/user, atom/found, list/blackboard)
+/bt_action/find/proc/found_atom(mob/living/user, atom/found, list/blackboard)
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
 	root.set_blackboard_key(set_key, found)
-	var/datum/field = blackboard[BB_NATIVE_SEARCH_FIELD(type)]
+	if(ready_key)
+		blackboard[ready_key] = next_plan_pass(world.time + world.tick_lag)
+	var/datum/field = blackboard[search_field_key]
 	if(field)
 		qdel(field)
-	blackboard[BB_NATIVE_SEARCH_READY_AT(type)] = world.time + 2 SECONDS
-	root.native_cancel_actions()
+	blackboard[search_ready_key] = world.time + 2 SECONDS
+	root.cancel_actions()
 
-/bt_action/native_find/proc/field_turf_found(turf/found_turf, datum/behavior_tree/node/parallel/root/root)
+/bt_action/find/proc/field_turf_found(turf/found_turf, datum/behavior_tree/node/parallel/root/root)
 	var/mob/living/user = root.pawn
 	for(var/atom/movable/maybe_item as anything in found_turf)
 		if(maybe_item == user || !is_type_in_typecache(maybe_item, GLOB.find_and_set_interested_atoms))
 			continue
 		if(!atom_allowed(maybe_item, user, root.blackboard))
 			continue
-		root.blackboard[BB_NATIVE_SEARCH_READY_AT(type)] = world.time
-		qdel(root.blackboard[BB_NATIVE_SEARCH_FIELD(type)])
+		root.blackboard[search_ready_key] = world.time
+		qdel(root.blackboard[search_field_key])
 		return
 
-/bt_action/native_find/proc/field_atom_found(atom/movable/found, datum/behavior_tree/node/parallel/root/root)
+/bt_action/find/proc/field_atom_found(atom/movable/found, datum/behavior_tree/node/parallel/root/root)
 	var/mob/living/user = root.pawn
 	if(found == user || !atom_allowed(found, user, root.blackboard))
 		return
 	found_atom(user, found, root.blackboard)
 
-/bt_action/native_find/abort(mob/living/user, list/blackboard)
+/bt_action/find/abort(mob/living/user, list/blackboard)
 	return
 
-/bt_action/native_find/dead_bodies
+/bt_action/find/dead_bodies
+	search_ready_key = AIBLK_CORPSE_SEARCH_READY_AT
+	search_field_key = AIBLK_CORPSE_SEARCH_FIELD
+	ready_key = AIBLK_CORPSE_READY_AT
 	set_key = BB_BASIC_MOB_CORPSE_TARGET
 	field_range = 10
 	watches_corpses = TRUE
 
-/bt_action/native_find/dead_bodies/wants_search(mob/living/user, list/blackboard)
+/bt_action/find/dead_bodies/mole
+	search_range = 7
+
+/bt_action/find/dead_bodies/wants_search(mob/living/user, list/blackboard)
 	if(istype(user, /mob/living/simple_animal/hostile/retaliate/rogue))
 		var/mob/living/simple_animal/hostile/retaliate/rogue/animal = user
 		if(animal.food >= animal.food_max && !animal.eat_forever)
 			return FALSE
 	return ..()
 
-/bt_action/native_find/dead_bodies/search(mob/living/user, list/blackboard)
+/bt_action/find/dead_bodies/search(mob/living/user, list/blackboard)
 	var/list/found = list()
 	for(var/mob/living/corpse in oview(search_range, user))
 		if(corpse.stat < DEAD)
@@ -583,18 +726,21 @@
 	if(length(found))
 		return pick(found)
 
-/bt_action/native_find/dead_bodies/atom_allowed(atom/movable/checking, mob/living/user, list/blackboard)
+/bt_action/find/dead_bodies/atom_allowed(atom/movable/checking, mob/living/user, list/blackboard)
 	if(checking == user || !isliving(checking))
 		return FALSE
 	var/mob/living/corpse = checking
 	return corpse.stat >= DEAD
 
-/bt_action/native_find/food
+/bt_action/find/food
+	search_ready_key = AIBLK_FOOD_SEARCH_READY_AT
+	search_field_key = AIBLK_FOOD_SEARCH_FIELD
+	ready_key = AIBLK_FOOD_READY_AT
 	set_key = BB_BASIC_MOB_FOOD_TARGET
 	field_range = 8
 	watches_food = TRUE
 
-/bt_action/native_find/food/search(mob/living/user, list/blackboard)
+/bt_action/find/food/search(mob/living/user, list/blackboard)
 	var/list/foods = blackboard[BB_BASIC_FOODS]
 	if(!length(foods))
 		return null
@@ -602,28 +748,28 @@
 	if(length(found))
 		return pick(found)
 
-/bt_action/native_find/food/atom_allowed(atom/movable/checking, mob/living/user, list/blackboard)
+/bt_action/find/food/atom_allowed(atom/movable/checking, mob/living/user, list/blackboard)
 	var/list/foods = blackboard[BB_BASIC_FOODS]
 	return checking != user && length(foods) && is_type_in_typecache(checking, foods)
 
-GLOBAL_REAL_VAR(native_find_corpse_watches) = 0
-GLOBAL_REAL_VAR(native_find_weapon_watches) = 0
-GLOBAL_REAL_VAR(list/native_find_food_types) = list()
-GLOBAL_REAL_VAR(list/native_find_watches_by_z) = list()
-GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
+GLOBAL_REAL_VAR(find_corpse_watches) = 0
+GLOBAL_REAL_VAR(find_weapon_watches) = 0
+GLOBAL_REAL_VAR(list/find_food_types) = list()
+GLOBAL_REAL_VAR(list/find_watches_by_z) = list()
+GLOBAL_DATUM_INIT(find_turfs, /datum/find_turfs, new)
 
-#define NATIVE_FIND_CHUNK 8
+#define AI_FIND_CHUNK 8
 
 // Watches share listeners per 8x8 chunk, so a volf touches signals only when it crosses a chunk edge and overlapping volves get one dispatch per entry.
-/datum/native_find_turfs
+/datum/find_turfs
 	var/list/chunk_refs = list()
 
-/datum/native_find_turfs/proc/chunk_index(chunk_x, chunk_y, chunk_z)
-	var/per_row = CEILING(world.maxx / NATIVE_FIND_CHUNK, 1)
-	var/per_level = per_row * CEILING(world.maxy / NATIVE_FIND_CHUNK, 1)
+/datum/find_turfs/proc/chunk_index(chunk_x, chunk_y, chunk_z)
+	var/per_row = CEILING(world.maxx / AI_FIND_CHUNK, 1)
+	var/per_level = per_row * CEILING(world.maxy / AI_FIND_CHUNK, 1)
 	return (chunk_z - 1) * per_level + chunk_y * per_row + chunk_x + 1
 
-/datum/native_find_turfs/proc/retain(chunk_x, chunk_y, chunk_z)
+/datum/find_turfs/proc/retain(chunk_x, chunk_y, chunk_z)
 	var/index = chunk_index(chunk_x, chunk_y, chunk_z)
 	if(length(chunk_refs) < index)
 		chunk_refs.len = index
@@ -632,7 +778,7 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 		for(var/turf/covered as anything in chunk_turfs(chunk_x, chunk_y, chunk_z))
 			RegisterSignal(covered, COMSIG_ATOM_ENTERED, PROC_REF(on_entered))
 
-/datum/native_find_turfs/proc/release(chunk_x, chunk_y, chunk_z)
+/datum/find_turfs/proc/release(chunk_x, chunk_y, chunk_z)
 	var/index = chunk_index(chunk_x, chunk_y, chunk_z)
 	chunk_refs[index] -= 1
 	if(chunk_refs[index] <= 0)
@@ -640,40 +786,40 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 		for(var/turf/covered as anything in chunk_turfs(chunk_x, chunk_y, chunk_z))
 			UnregisterSignal(covered, COMSIG_ATOM_ENTERED)
 
-/datum/native_find_turfs/proc/chunk_turfs(chunk_x, chunk_y, chunk_z)
-	var/low_x = chunk_x * NATIVE_FIND_CHUNK + 1
-	var/low_y = chunk_y * NATIVE_FIND_CHUNK + 1
-	return block(locate(low_x, low_y, chunk_z), locate(min(world.maxx, low_x + NATIVE_FIND_CHUNK - 1), min(world.maxy, low_y + NATIVE_FIND_CHUNK - 1), chunk_z))
+/datum/find_turfs/proc/chunk_turfs(chunk_x, chunk_y, chunk_z)
+	var/low_x = chunk_x * AI_FIND_CHUNK + 1
+	var/low_y = chunk_y * AI_FIND_CHUNK + 1
+	return block(locate(low_x, low_y, chunk_z), locate(min(world.maxx, low_x + AI_FIND_CHUNK - 1), min(world.maxy, low_y + AI_FIND_CHUNK - 1), chunk_z))
 
-/datum/native_find_turfs/proc/retained_count()
+/datum/find_turfs/proc/retained_count()
 	var/count = 0
 	for(var/refs in chunk_refs)
 		if(refs)
 			count++
 	return count
 
-/datum/native_find_turfs/proc/on_entered(turf/source, atom/movable/arrived, atom/old_loc)
+/datum/find_turfs/proc/on_entered(turf/source, atom/movable/arrived, atom/old_loc)
 	SIGNAL_HANDLER
-	native_find_entered(source, arrived)
+	find_entered(source, arrived)
 
-/proc/native_find_entered(turf/location, atom/movable/arrived)
-	if(!native_find_food_types[arrived.type] && !(native_find_weapon_watches && isitem(arrived)))
-		if(!native_find_corpse_watches || !isliving(arrived))
+/proc/find_entered(turf/location, atom/movable/arrived)
+	if(!find_food_types[arrived.type] && !(find_weapon_watches && isitem(arrived)))
+		if(!find_corpse_watches || !isliving(arrived))
 			return
 		var/mob/living/arrived_mob = arrived
 		if(arrived_mob.stat < DEAD)
 			return
-	if(length(native_find_watches_by_z) < location.z)
+	if(length(find_watches_by_z) < location.z)
 		return
-	var/list/watches = native_find_watches_by_z[location.z]
+	var/list/watches = find_watches_by_z[location.z]
 	if(!length(watches))
 		return
-	for(var/datum/native_find_watch/watch as anything in watches.Copy())
+	for(var/datum/find_watch/watch as anything in watches.Copy())
 		if(!QDELETED(watch))
 			watch.on_entered(location, arrived)
 
-/datum/native_find_watch
-	var/bt_action/native_find/finder
+/datum/find_watch
+	var/bt_action/find/finder
 	var/datum/behavior_tree/node/parallel/root/target_root
 	var/mob/living/host
 	var/range
@@ -690,7 +836,7 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	var/counts_weapons = FALSE
 	var/list/counted_foods
 
-/datum/native_find_watch/New(mob/living/new_host, new_range, bt_action/native_find/new_finder, datum/behavior_tree/node/parallel/root/new_root)
+/datum/find_watch/New(mob/living/new_host, new_range, bt_action/find/new_finder, datum/behavior_tree/node/parallel/root/new_root)
 	. = ..()
 	host = new_host
 	range = new_range
@@ -698,10 +844,10 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	target_root = new_root
 	if(finder.watches_corpses)
 		counts_corpses = TRUE
-		native_find_corpse_watches++
+		find_corpse_watches++
 	if(finder.watches_weapons)
 		counts_weapons = TRUE
-		native_find_weapon_watches++
+		find_weapon_watches++
 	if(finder.watches_food)
 		count_foods(target_root?.blackboard?[BB_BASIC_FOODS])
 		RegisterSignal(host, COMSIG_AI_BLACKBOARD_KEY_SET(BB_BASIC_FOODS), PROC_REF(on_foods_set))
@@ -711,68 +857,68 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 		join_z(host.loc)
 		move_coverage(host.loc)
 
-/datum/native_find_watch/Destroy()
+/datum/find_watch/Destroy()
 	if(center_z)
 		leave_z()
 	move_coverage(null)
 	if(counts_corpses)
-		native_find_corpse_watches--
+		find_corpse_watches--
 	if(counts_weapons)
-		native_find_weapon_watches--
+		find_weapon_watches--
 	uncount_foods()
 	if(target_root?.blackboard && finder)
-		target_root.blackboard -= BB_NATIVE_SEARCH_FIELD(finder.type)
+		target_root.blackboard -= finder.search_field_key
 	finder = null
 	target_root = null
 	host = null
 	return ..()
 
-/datum/native_find_watch/proc/on_host_deleted(datum/source)
+/datum/find_watch/proc/on_host_deleted(datum/source)
 	SIGNAL_HANDLER
 	qdel(src)
 
-/datum/native_find_watch/proc/count_foods(list/foods)
+/datum/find_watch/proc/count_foods(list/foods)
 	if(!length(foods))
 		return
 	counted_foods = foods.Copy()
 	for(var/food_type in counted_foods)
-		native_find_food_types[food_type] += 1
+		find_food_types[food_type] += 1
 
-/datum/native_find_watch/proc/uncount_foods()
+/datum/find_watch/proc/uncount_foods()
 	for(var/food_type in counted_foods)
-		native_find_food_types[food_type] -= 1
-		if(native_find_food_types[food_type] <= 0)
-			native_find_food_types -= food_type
+		find_food_types[food_type] -= 1
+		if(find_food_types[food_type] <= 0)
+			find_food_types -= food_type
 	counted_foods = null
 
-/datum/native_find_watch/proc/on_foods_set(datum/source, key)
+/datum/find_watch/proc/on_foods_set(datum/source, key)
 	SIGNAL_HANDLER
 	uncount_foods()
 	count_foods(target_root?.blackboard?[BB_BASIC_FOODS])
 
-/datum/native_find_watch/proc/join_z(turf/center)
+/datum/find_watch/proc/join_z(turf/center)
 	center_x = center.x
 	center_y = center.y
 	center_z = center.z
-	if(length(native_find_watches_by_z) < center_z)
-		native_find_watches_by_z.len = center_z
-	if(!native_find_watches_by_z[center_z])
-		native_find_watches_by_z[center_z] = list()
-	var/list/watches = native_find_watches_by_z[center_z]
+	if(length(find_watches_by_z) < center_z)
+		find_watches_by_z.len = center_z
+	if(!find_watches_by_z[center_z])
+		find_watches_by_z[center_z] = list()
+	var/list/watches = find_watches_by_z[center_z]
 	watches += src
 
-/datum/native_find_watch/proc/leave_z()
-	var/list/watches = native_find_watches_by_z[center_z]
+/datum/find_watch/proc/leave_z()
+	var/list/watches = find_watches_by_z[center_z]
 	watches -= src
 	center_z = 0
 
-/datum/native_find_watch/proc/on_entered(turf/location, atom/movable/arrived)
+/datum/find_watch/proc/on_entered(turf/location, atom/movable/arrived)
 	if(!center_z || location.z != center_z || abs(location.x - center_x) > range || abs(location.y - center_y) > range)
 		return
 	finder.field_atom_found(arrived, target_root)
 
 // The first step after the watch starts or after the host was off a turf rescans the whole inner square, as the proximity field it replaces did.
-/datum/native_find_watch/proc/on_host_moved(atom/movable/source, atom/old_loc)
+/datum/find_watch/proc/on_host_moved(atom/movable/source, atom/old_loc)
 	SIGNAL_HANDLER
 	var/turf/now = host.loc
 	if(!isturf(now))
@@ -805,21 +951,21 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 		else if(!scan_column(scan_x, min_y, max_y))
 			return
 
-/datum/native_find_watch/proc/move_coverage(turf/center)
+/datum/find_watch/proc/move_coverage(turf/center)
 	var/new_low_x = 0
 	var/new_low_y = 0
 	var/new_high_x = -1
 	var/new_high_y = -1
 	var/new_z = 0
 	if(center)
-		new_low_x = round((max(1, center.x - range) - 1) / NATIVE_FIND_CHUNK)
-		new_low_y = round((max(1, center.y - range) - 1) / NATIVE_FIND_CHUNK)
-		new_high_x = round((min(world.maxx, center.x + range) - 1) / NATIVE_FIND_CHUNK)
-		new_high_y = round((min(world.maxy, center.y + range) - 1) / NATIVE_FIND_CHUNK)
+		new_low_x = round((max(1, center.x - range) - 1) / AI_FIND_CHUNK)
+		new_low_y = round((max(1, center.y - range) - 1) / AI_FIND_CHUNK)
+		new_high_x = round((min(world.maxx, center.x + range) - 1) / AI_FIND_CHUNK)
+		new_high_y = round((min(world.maxy, center.y + range) - 1) / AI_FIND_CHUNK)
 		new_z = center.z
 	if(new_z == chunk_z && new_low_x == chunk_low_x && new_low_y == chunk_low_y && new_high_x == chunk_high_x && new_high_y == chunk_high_y)
 		return
-	var/datum/native_find_turfs/turfs = GLOB.native_find_turfs
+	var/datum/find_turfs/turfs = GLOB.find_turfs
 	if(chunk_z)
 		for(var/old_x in chunk_low_x to chunk_high_x)
 			for(var/old_y in chunk_low_y to chunk_high_y)
@@ -836,37 +982,41 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	chunk_high_y = new_high_y
 	chunk_z = new_z
 
-/datum/native_find_watch/proc/scan_column(scan_x, from_y, to_y)
+/datum/find_watch/proc/scan_column(scan_x, from_y, to_y)
 	for(var/scan_y in from_y to to_y)
 		finder.field_turf_found(locate(scan_x, scan_y, center_z), target_root)
 		if(QDELETED(src))
 			return FALSE
 	return TRUE
 
-/bt_action/native_corpse_ready/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/corpse_ready/evaluate(mob/living/user, atom/target, list/blackboard)
 	var/atom/corpse = blackboard[BB_BASIC_MOB_CORPSE_TARGET]
 	if(QDELETED(corpse) || !ismob(corpse))
 		user.ai_root.clear_blackboard_key(BB_BASIC_MOB_CORPSE_TARGET)
 		return NODE_FAILURE
+	if((blackboard[AIBLK_CORPSE_READY_AT] || 0) > world.time)
+		return NODE_RUNNING
 	return user.doing ? NODE_FAILURE : NODE_SUCCESS
 
-/bt_action/native_food_ready/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/food_ready/evaluate(mob/living/user, atom/target, list/blackboard)
 	if(QDELETED(blackboard[BB_BASIC_MOB_FOOD_TARGET]))
 		user.ai_root.clear_blackboard_key(BB_BASIC_MOB_FOOD_TARGET)
 		return NODE_FAILURE
+	if((blackboard[AIBLK_FOOD_READY_AT] || 0) > world.time)
+		return NODE_RUNNING
 	return user.doing ? NODE_FAILURE : NODE_SUCCESS
 
-/bt_action/native_eat
+/bt_action/eat
 	interruptible = FALSE
 	var/target_key
 	var/eat_cooldown = 1.5 SECONDS
 
-/bt_action/native_eat/evaluate(mob/living/user, atom/target, list/blackboard)
-	if(blackboard[BB_NATIVE_EATING])
+/bt_action/eat/evaluate(mob/living/user, atom/target, list/blackboard)
+	if(blackboard[AIBLK_EATING])
 		return NODE_RUNNING
-	if(!isnull(blackboard[BB_NATIVE_EAT_RESULT]))
-		var/succeeded = blackboard[BB_NATIVE_EAT_RESULT]
-		blackboard -= BB_NATIVE_EAT_RESULT
+	if(!isnull(blackboard[AIBLK_EAT_RESULT]))
+		var/succeeded = blackboard[AIBLK_EAT_RESULT]
+		blackboard -= AIBLK_EAT_RESULT
 		if(succeeded)
 			return NODE_SUCCESS
 		abort(user, blackboard)
@@ -882,64 +1032,64 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 		return NODE_RUNNING
 	if(root.path || root.move_destination)
 		user.clear_ai_path()
-	if((blackboard[BB_NATIVE_EAT_READY_AT] || 0) > world.time)
+	if((blackboard[AIBLK_EAT_READY_AT] || 0) > world.time)
 		return NODE_RUNNING
 	return start_eating(user, food, blackboard)
 
-/bt_action/native_eat/proc/start_eating(mob/living/user, atom/movable/food, list/blackboard)
+/bt_action/eat/proc/start_eating(mob/living/user, atom/movable/food, list/blackboard)
 	return NODE_FAILURE
 
-/bt_action/native_eat/proc/finish_eating(mob/living/user, succeeded)
+/bt_action/eat/proc/finish_eating(mob/living/user, succeeded)
 	if(QDELETED(user) || !user.ai_root)
 		return
 	var/list/blackboard = user.ai_root.blackboard
-	blackboard -= BB_NATIVE_EATING
-	blackboard[BB_NATIVE_EAT_RESULT] = succeeded
-	blackboard[BB_NATIVE_EAT_READY_AT] = world.time + eat_cooldown
+	blackboard -= AIBLK_EATING
+	blackboard[AIBLK_EAT_RESULT] = succeeded
+	blackboard[AIBLK_EAT_READY_AT] = world.time + eat_cooldown
 
-/bt_action/native_eat/abort(mob/living/user, list/blackboard)
+/bt_action/eat/abort(mob/living/user, list/blackboard)
 	user.ai_root?.clear_blackboard_key(target_key)
-	blackboard -= BB_NATIVE_EAT_RESULT
+	blackboard -= AIBLK_EAT_RESULT
 	if(user.ai_root?.path || user.ai_root?.move_destination)
 		user.clear_ai_path()
 
-/bt_action/native_eat/dead_body
+/bt_action/eat/dead_body
 	target_key = BB_BASIC_MOB_CORPSE_TARGET
 
-/bt_action/native_eat/dead_body/start_eating(mob/living/user, atom/movable/food, list/blackboard)
+/bt_action/eat/dead_body/start_eating(mob/living/user, atom/movable/food, list/blackboard)
 	var/mob/living/corpse = food
 	if(user.incapacitated())
-		blackboard[BB_NATIVE_EAT_READY_AT] = world.time + eat_cooldown
+		blackboard[AIBLK_EAT_READY_AT] = world.time + eat_cooldown
 		abort(user, blackboard)
 		return NODE_FAILURE
 	if(!isnull(corpse.ckey))
-		blackboard[BB_NATIVE_EAT_READY_AT] = world.time + eat_cooldown
+		blackboard[AIBLK_EAT_READY_AT] = world.time + eat_cooldown
 		return NODE_RUNNING
 	if(iscarbon(corpse))
 		var/mob/living/carbon/carbon_corpse = corpse
 		if(carbon_corpse.mind || carbon_corpse.last_mind)
-			blackboard[BB_NATIVE_EAT_READY_AT] = world.time + eat_cooldown
+			blackboard[AIBLK_EAT_READY_AT] = world.time + eat_cooldown
 			abort(user, blackboard)
 			return NODE_FAILURE
 	var/datum/targetting_datum/targetting_datum = blackboard[BB_TARGETTING_DATUM]
 	user.ai_root.set_blackboard_key(BB_BASIC_MOB_CURRENT_TARGET_HIDING_LOCATION, targetting_datum?.find_hidden_mobs(user, corpse))
 	user.face_atom(corpse)
 	user.visible_message(span_danger("[user] starts to rip apart [corpse]!"))
-	blackboard[BB_NATIVE_EATING] = TRUE
+	blackboard[AIBLK_EATING] = TRUE
 	INVOKE_ASYNC(src, PROC_REF(devour), user, corpse)
 	return NODE_RUNNING
 
-/bt_action/native_eat/dead_body/proc/devour(mob/living/simple_animal/user, mob/living/corpse)
+/bt_action/eat/dead_body/proc/devour(mob/living/simple_animal/user, mob/living/corpse)
 	if(do_after(user, 10 SECONDS, target = corpse) && !QDELETED(corpse))
 		if(iscarbon(corpse))
-			native_dismember(corpse)
+			dismember(corpse)
 		else
 			if(user.attack_sound)
 				playsound(user, pick(user.attack_sound), 100, TRUE, -1)
 			corpse.gib()
 	finish_eating(user, TRUE)
 
-/bt_action/native_eat/dead_body/proc/native_dismember(mob/living/carbon/corpse)
+/bt_action/eat/dead_body/proc/dismember(mob/living/carbon/corpse)
 	for(var/zone in list(BODY_ZONE_L_ARM, BODY_ZONE_R_ARM, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG))
 		var/obj/item/bodypart/limb = corpse.get_bodypart(zone)
 		if(limb && prob(2))
@@ -953,28 +1103,28 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	if(chest && !chest.dismember())
 		corpse.gib()
 
-/bt_action/native_eat/from_ground
+/bt_action/eat/from_ground
 	target_key = BB_BASIC_MOB_FOOD_TARGET
 	eat_cooldown = 5 SECONDS
 
-/bt_action/native_eat/from_ground/start_eating(mob/living/user, atom/movable/food, list/blackboard)
+/bt_action/eat/from_ground/start_eating(mob/living/user, atom/movable/food, list/blackboard)
 	user.face_atom(food)
 	if(istype(user, /mob/living/simple_animal/hostile/retaliate/rogue))
 		var/mob/living/simple_animal/hostile/retaliate/rogue/animal = user
 		if(animal.food >= animal.food_max && !animal.eat_forever)
-			blackboard[BB_NATIVE_EAT_READY_AT] = world.time + eat_cooldown
+			blackboard[AIBLK_EAT_READY_AT] = world.time + eat_cooldown
 			abort(user, blackboard)
 			return NODE_FAILURE
 	else if(issimple(user))
-		blackboard[BB_NATIVE_EAT_READY_AT] = world.time + eat_cooldown
+		blackboard[AIBLK_EAT_READY_AT] = world.time + eat_cooldown
 		abort(user, blackboard)
 		return NODE_FAILURE
 	user.visible_message(span_danger("[user] munches on [food]!"))
-	blackboard[BB_NATIVE_EATING] = TRUE
+	blackboard[AIBLK_EATING] = TRUE
 	INVOKE_ASYNC(src, PROC_REF(munch), user, food)
 	return NODE_RUNNING
 
-/bt_action/native_eat/from_ground/proc/munch(mob/living/simple_animal/hostile/retaliate/rogue/user, atom/movable/food)
+/bt_action/eat/from_ground/proc/munch(mob/living/simple_animal/hostile/retaliate/rogue/user, atom/movable/food)
 	var/succeeded = do_after(user, 5 SECONDS, target = food) && !QDELETED(food)
 	if(succeeded)
 		playsound(user, 'sound/misc/eat.ogg', rand(30, 60), TRUE)
@@ -982,22 +1132,22 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 		user.food = max(user.food + 30, 100)
 	finish_eating(user, succeeded)
 
-/bt_action/native_appended
+/bt_action/appended
 	var/subtree_type
 	var/location_key
 
-/bt_action/native_appended/evaluate(mob/living/user, atom/target, list/blackboard)
-	if(!LAZYACCESS(blackboard[BB_NATIVE_APPENDED], subtree_type))
+/bt_action/appended/evaluate(mob/living/user, atom/target, list/blackboard)
+	if(!LAZYACCESS(blackboard[AIBLK_APPENDED], subtree_type))
 		return NODE_FAILURE
 	if(location_key && QDELETED(blackboard[location_key]))
 		return NODE_FAILURE
 	return NODE_SUCCESS
 
-/bt_action/native_travel
+/bt_action/travel
 	var/location_key = BB_TRAVEL_DESTINATION
 	var/clear_target = FALSE
 
-/bt_action/native_travel/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/travel/evaluate(mob/living/user, atom/target, list/blackboard)
 	var/atom/destination = blackboard[location_key]
 	if(QDELETED(destination))
 		abort(user, blackboard)
@@ -1011,36 +1161,36 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	arrived(user, blackboard)
 	return NODE_SUCCESS
 
-/bt_action/native_travel/proc/arrived(mob/living/user, list/blackboard)
+/bt_action/travel/proc/arrived(mob/living/user, list/blackboard)
 	abort(user, blackboard)
 
-/bt_action/native_travel/abort(mob/living/user, list/blackboard)
+/bt_action/travel/abort(mob/living/user, list/blackboard)
 	if(clear_target)
 		user.ai_root?.clear_blackboard_key(location_key)
 	if(user.ai_root?.path || user.ai_root?.move_destination)
 		user.clear_ai_path()
 
-/bt_action/native_travel/and_clear_target
+/bt_action/travel/and_clear_target
 	clear_target = TRUE
 
-/bt_action/native_travel/and_clear_target/reinforce
+/bt_action/travel/and_clear_target/reinforce
 	location_key = BB_BASIC_MOB_REINFORCEMENT_TARGET
 
-/bt_action/native_travel/and_clear_target/wander
+/bt_action/travel/and_clear_target/wander
 	location_key = BB_WANDER_POINT
 
-/bt_action/native_travel/and_clear_target/deadite
-	location_key = NATIVE_DEADITE_TRAVEL_TARGET
+/bt_action/travel/and_clear_target/deadite
+	location_key = AIBLK_DEADITE_TRAVEL_TARGET
 
-/bt_action/native_deadite_travelling/evaluate(mob/living/user, atom/target, list/blackboard)
-	var/turf/migration_target_turf = blackboard[NATIVE_DEADITE_MIGRATION_TARGET]
-	if(!migration_target_turf || QDELETED(migration_target_turf) || !blackboard[NATIVE_DEADITE_TRAVEL_TARGET])
+/bt_action/deadite_travelling/evaluate(mob/living/user, atom/target, list/blackboard)
+	var/turf/migration_target_turf = blackboard[AIBLK_DEADITE_MIGRATION_TARGET]
+	if(!migration_target_turf || QDELETED(migration_target_turf) || !blackboard[AIBLK_DEADITE_TRAVEL_TARGET])
 		return NODE_FAILURE
 	return get_dist(get_turf(user), migration_target_turf) != 0 ? NODE_SUCCESS : NODE_FAILURE
 
-/bt_action/native_deadite_done/evaluate(mob/living/user, atom/target, list/blackboard)
-	var/list/migration_path = blackboard[NATIVE_DEADITE_MIGRATION_PATH]
-	var/turf/migration_target_turf = blackboard[NATIVE_DEADITE_MIGRATION_TARGET]
+/bt_action/deadite_done/evaluate(mob/living/user, atom/target, list/blackboard)
+	var/list/migration_path = blackboard[AIBLK_DEADITE_MIGRATION_PATH]
+	var/turf/migration_target_turf = blackboard[AIBLK_DEADITE_MIGRATION_TARGET]
 	if(!LAZYLEN(migration_path) || !migration_target_turf)
 		return NODE_FAILURE
 	var/current_index = 0
@@ -1052,25 +1202,25 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	if(current_index != LAZYLEN(migration_path))
 		return NODE_FAILURE
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
-	root.clear_blackboard_key(NATIVE_DEADITE_MIGRATION_PATH)
-	root.clear_blackboard_key(NATIVE_DEADITE_MIGRATION_TARGET)
-	blackboard -= BB_NATIVE_APPENDED
+	root.clear_blackboard_key(AIBLK_DEADITE_MIGRATION_PATH)
+	root.clear_blackboard_key(AIBLK_DEADITE_MIGRATION_TARGET)
+	blackboard -= AIBLK_APPENDED
 	return NODE_SUCCESS
 
-/bt_action/native_deadite_next_step/evaluate(mob/living/user, atom/target, list/blackboard)
-	var/list/path = blackboard[NATIVE_DEADITE_MIGRATION_PATH]
+/bt_action/deadite_next_step/evaluate(mob/living/user, atom/target, list/blackboard)
+	var/list/path = blackboard[AIBLK_DEADITE_MIGRATION_PATH]
 	if(!LAZYLEN(path))
 		return NODE_FAILURE
-	if((blackboard[BB_NATIVE_MIGRATION_STEP_READY_AT] || 0) > world.time)
+	if((blackboard[AIBLK_MIGRATION_STEP_READY_AT] || 0) > world.time)
 		return NODE_SUCCESS
-	blackboard[BB_NATIVE_MIGRATION_STEP_READY_AT] = world.time + 3 SECONDS
+	blackboard[AIBLK_MIGRATION_STEP_READY_AT] = world.time + 3 SECONDS
 	perform_next_step(user, path, blackboard)
 	return NODE_SUCCESS
 
-/bt_action/native_deadite_next_step/proc/perform_next_step(mob/living/user, list/path, list/blackboard)
-	if(blackboard[NATIVE_DEADITE_TRAVEL_TARGET])
+/bt_action/deadite_next_step/proc/perform_next_step(mob/living/user, list/path, list/blackboard)
+	if(blackboard[AIBLK_DEADITE_TRAVEL_TARGET])
 		return
-	var/atom/current_blackboard_target = blackboard[NATIVE_DEADITE_MIGRATION_TARGET]
+	var/atom/current_blackboard_target = blackboard[AIBLK_DEADITE_MIGRATION_TARGET]
 	var/current_index = 0
 	for(var/i in 1 to LAZYLEN(path))
 		var/datum/weakref/ref = path[i]
@@ -1083,144 +1233,150 @@ GLOBAL_DATUM_INIT(native_find_turfs, /datum/native_find_turfs, new)
 	if(QDELETED(next_turf))
 		return
 	var/datum/behavior_tree/node/parallel/root/root = user.ai_root
-	root.set_blackboard_key(NATIVE_DEADITE_MIGRATION_TARGET, next_turf)
-	root.set_blackboard_key(NATIVE_DEADITE_TRAVEL_TARGET, next_turf)
+	root.set_blackboard_key(AIBLK_DEADITE_MIGRATION_TARGET, next_turf)
+	root.set_blackboard_key(AIBLK_DEADITE_TRAVEL_TARGET, next_turf)
 
-/bt_action/native_succeed/evaluate(mob/living/user, atom/target, list/blackboard)
+/bt_action/succeed/evaluate(mob/living/user, atom/target, list/blackboard)
 	return NODE_SUCCESS
 
-/datum/behavior_tree/node/action/native_fleeing
-	my_action = /bt_action/native_fleeing
-/datum/behavior_tree/node/action/native_run_away
-	my_action = /bt_action/native_run_away
-/datum/behavior_tree/node/action/native_call_reinforcements
-	my_action = /bt_action/native_call_reinforcements
-/datum/behavior_tree/node/action/native_attack_obstructions
-	my_action = /bt_action/native_attack_obstructions
-/datum/behavior_tree/node/action/native_find/dead_bodies
-	my_action = /bt_action/native_find/dead_bodies
-/datum/behavior_tree/node/action/native_find/food
-	my_action = /bt_action/native_find/food
-/datum/behavior_tree/node/action/native_corpse_ready
-	my_action = /bt_action/native_corpse_ready
-/datum/behavior_tree/node/action/native_food_ready
-	my_action = /bt_action/native_food_ready
-/datum/behavior_tree/node/action/native_eat/dead_body
-	my_action = /bt_action/native_eat/dead_body
-/datum/behavior_tree/node/action/native_eat/from_ground
-	my_action = /bt_action/native_eat/from_ground
-/datum/behavior_tree/node/action/native_succeed
-	my_action = /bt_action/native_succeed
+/datum/behavior_tree/node/action/fleeing
+	my_action = /bt_action/fleeing
+/datum/behavior_tree/node/action/run_away
+	my_action = /bt_action/run_away
+/datum/behavior_tree/node/action/converted_call_reinforcements
+	my_action = /bt_action/converted_call_reinforcements
+/datum/behavior_tree/node/action/attack_obstructions
+	my_action = /bt_action/attack_obstructions
+/datum/behavior_tree/node/action/find/dead_bodies
+	my_action = /bt_action/find/dead_bodies
+/datum/behavior_tree/node/action/find/dead_bodies/mole
+	my_action = /bt_action/find/dead_bodies/mole
+/datum/behavior_tree/node/action/find/food
+	my_action = /bt_action/find/food
+/datum/behavior_tree/node/action/corpse_ready
+	my_action = /bt_action/corpse_ready
+/datum/behavior_tree/node/action/food_ready
+	my_action = /bt_action/food_ready
+/datum/behavior_tree/node/action/eat/dead_body
+	my_action = /bt_action/eat/dead_body
+/datum/behavior_tree/node/action/eat/from_ground
+	my_action = /bt_action/eat/from_ground
+/datum/behavior_tree/node/action/succeed
+	my_action = /bt_action/succeed
 
-/datum/behavior_tree/node/action/native_appended/travel
-	my_action = /bt_action/native_appended/travel
-/datum/behavior_tree/node/action/native_appended/travel/and_clear_target
-	my_action = /bt_action/native_appended/travel/and_clear_target
-/datum/behavior_tree/node/action/native_appended/travel/reinforce
-	my_action = /bt_action/native_appended/travel/reinforce
-/datum/behavior_tree/node/action/native_appended/travel/wander
-	my_action = /bt_action/native_appended/travel/wander
-/datum/behavior_tree/node/action/native_appended/deadite_migration
-	my_action = /bt_action/native_appended/deadite_migration
+/datum/behavior_tree/node/action/appended/travel
+	my_action = /bt_action/appended/travel
+/datum/behavior_tree/node/action/appended/travel/and_clear_target
+	my_action = /bt_action/appended/travel/and_clear_target
+/datum/behavior_tree/node/action/appended/travel/reinforce
+	my_action = /bt_action/appended/travel/reinforce
+/datum/behavior_tree/node/action/appended/travel/wander
+	my_action = /bt_action/appended/travel/wander
+/datum/behavior_tree/node/action/appended/deadite_migration
+	my_action = /bt_action/appended/deadite_migration
 
-/datum/behavior_tree/node/action/native_travel
-	my_action = /bt_action/native_travel
-/datum/behavior_tree/node/action/native_travel/and_clear_target
-	my_action = /bt_action/native_travel/and_clear_target
-/datum/behavior_tree/node/action/native_travel/and_clear_target/reinforce
-	my_action = /bt_action/native_travel/and_clear_target/reinforce
-/datum/behavior_tree/node/action/native_travel/and_clear_target/wander
-	my_action = /bt_action/native_travel/and_clear_target/wander
-/datum/behavior_tree/node/action/native_travel/and_clear_target/deadite
-	my_action = /bt_action/native_travel/and_clear_target/deadite
-/datum/behavior_tree/node/action/native_deadite_travelling
-	my_action = /bt_action/native_deadite_travelling
-/datum/behavior_tree/node/action/native_deadite_done
-	my_action = /bt_action/native_deadite_done
-/datum/behavior_tree/node/action/native_deadite_next_step
-	my_action = /bt_action/native_deadite_next_step
+/datum/behavior_tree/node/action/travel
+	my_action = /bt_action/travel
+/datum/behavior_tree/node/action/travel/and_clear_target
+	my_action = /bt_action/travel/and_clear_target
+/datum/behavior_tree/node/action/travel/and_clear_target/reinforce
+	my_action = /bt_action/travel/and_clear_target/reinforce
+/datum/behavior_tree/node/action/travel/and_clear_target/wander
+	my_action = /bt_action/travel/and_clear_target/wander
+/datum/behavior_tree/node/action/travel/and_clear_target/deadite
+	my_action = /bt_action/travel/and_clear_target/deadite
+/datum/behavior_tree/node/action/deadite_travelling
+	my_action = /bt_action/deadite_travelling
+/datum/behavior_tree/node/action/deadite_done
+	my_action = /bt_action/deadite_done
+/datum/behavior_tree/node/action/deadite_next_step
+	my_action = /bt_action/deadite_next_step
 
-/bt_action/native_appended/travel
+/bt_action/appended/travel
 	subtree_type = /datum/ai_planning_subtree/travel_to_point
 	location_key = BB_TRAVEL_DESTINATION
-/bt_action/native_appended/travel/and_clear_target
+/bt_action/appended/travel/and_clear_target
 	subtree_type = /datum/ai_planning_subtree/travel_to_point/and_clear_target
-/bt_action/native_appended/travel/reinforce
+/bt_action/appended/travel/reinforce
 	subtree_type = /datum/ai_planning_subtree/travel_to_point/and_clear_target/reinforce
 	location_key = BB_BASIC_MOB_REINFORCEMENT_TARGET
-/bt_action/native_appended/travel/wander
+/bt_action/appended/travel/wander
 	subtree_type = /datum/ai_planning_subtree/travel_to_point/and_clear_target/wander
 	location_key = BB_WANDER_POINT
-/bt_action/native_appended/deadite_migration
+/bt_action/appended/deadite_migration
 	subtree_type = /datum/ai_planning_subtree/deadite_migration
 
-/datum/behavior_tree/node/sequence/native_flee
+/datum/behavior_tree/node/sequence/flee
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_fleeing,
-		/datum/behavior_tree/node/action/native_run_away,
+		/datum/behavior_tree/node/action/fleeing,
+		/datum/behavior_tree/node/action/run_away,
 	)
 
-/datum/behavior_tree/node/sequence/native_corpse_scavenge
+/datum/behavior_tree/node/sequence/converted_corpse_scavenge
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_find/dead_bodies,
-		/datum/behavior_tree/node/action/native_corpse_ready,
-		/datum/behavior_tree/node/action/native_eat/dead_body,
+		/datum/behavior_tree/node/action/find/dead_bodies,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
 	)
 
-/datum/behavior_tree/node/sequence/native_forage
+/datum/behavior_tree/node/sequence/converted_corpse_scavenge/mole
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_find/food,
-		/datum/behavior_tree/node/action/native_food_ready,
-		/datum/behavior_tree/node/action/native_eat/from_ground,
+		/datum/behavior_tree/node/action/find/dead_bodies/mole,
+		/datum/behavior_tree/node/action/corpse_ready,
+		/datum/behavior_tree/node/action/eat/dead_body,
 	)
 
-/datum/behavior_tree/node/sequence/native_appended_travel
+/datum/behavior_tree/node/sequence/forage
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_appended/travel,
-		/datum/behavior_tree/node/action/native_travel,
+		/datum/behavior_tree/node/action/find/food,
+		/datum/behavior_tree/node/action/food_ready,
+		/datum/behavior_tree/node/action/eat/from_ground,
 	)
 
-/datum/behavior_tree/node/sequence/native_appended_travel/and_clear_target
+/datum/behavior_tree/node/sequence/appended_travel
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_appended/travel/and_clear_target,
-		/datum/behavior_tree/node/action/native_travel/and_clear_target,
+		/datum/behavior_tree/node/action/appended/travel,
+		/datum/behavior_tree/node/action/travel,
 	)
 
-/datum/behavior_tree/node/sequence/native_appended_travel/reinforce
+/datum/behavior_tree/node/sequence/appended_travel/and_clear_target
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_appended/travel/reinforce,
-		/datum/behavior_tree/node/action/native_travel/and_clear_target/reinforce,
+		/datum/behavior_tree/node/action/appended/travel/and_clear_target,
+		/datum/behavior_tree/node/action/travel/and_clear_target,
 	)
 
-/datum/behavior_tree/node/sequence/native_appended_travel/wander
+/datum/behavior_tree/node/sequence/appended_travel/reinforce
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_appended/travel/wander,
-		/datum/behavior_tree/node/action/native_travel/and_clear_target/wander,
+		/datum/behavior_tree/node/action/appended/travel/reinforce,
+		/datum/behavior_tree/node/action/travel/and_clear_target/reinforce,
 	)
 
-/datum/behavior_tree/node/sequence/native_appended_deadite_migration
+/datum/behavior_tree/node/sequence/appended_travel/wander
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_appended/deadite_migration,
-		/datum/behavior_tree/node/selector/native_deadite_migration,
+		/datum/behavior_tree/node/action/appended/travel/wander,
+		/datum/behavior_tree/node/action/travel/and_clear_target/wander,
 	)
 
-/datum/behavior_tree/node/selector/native_deadite_migration
+/datum/behavior_tree/node/sequence/appended_deadite_migration
 	my_nodes = list(
-		/datum/behavior_tree/node/sequence/native_deadite_travel,
-		/datum/behavior_tree/node/action/native_deadite_done,
-		/datum/behavior_tree/node/action/native_deadite_next_step,
-		/datum/behavior_tree/node/action/native_succeed,
+		/datum/behavior_tree/node/action/appended/deadite_migration,
+		/datum/behavior_tree/node/selector/deadite_migration,
 	)
 
-/datum/behavior_tree/node/sequence/native_deadite_travel
+/datum/behavior_tree/node/selector/deadite_migration
 	my_nodes = list(
-		/datum/behavior_tree/node/action/native_deadite_travelling,
-		/datum/behavior_tree/node/action/native_travel/and_clear_target/deadite,
+		/datum/behavior_tree/node/sequence/deadite_travel,
+		/datum/behavior_tree/node/action/deadite_done,
+		/datum/behavior_tree/node/action/deadite_next_step,
+		/datum/behavior_tree/node/action/succeed,
 	)
 
-#undef NATIVE_MAX_PATH_FAILURES
-#undef NATIVE_FIND_CHUNK
-#undef NATIVE_CLIMB_INTERVAL
-#undef NATIVE_DEADITE_MIGRATION_PATH
-#undef NATIVE_DEADITE_MIGRATION_TARGET
-#undef NATIVE_DEADITE_TRAVEL_TARGET
+/datum/behavior_tree/node/sequence/deadite_travel
+	my_nodes = list(
+		/datum/behavior_tree/node/action/deadite_travelling,
+		/datum/behavior_tree/node/action/travel/and_clear_target/deadite,
+	)
+
+#undef AI_MAX_PATH_FAILURES
+#undef AI_FIND_CHUNK
+#undef AI_CLIMB_INTERVAL

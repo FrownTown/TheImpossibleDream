@@ -11,9 +11,9 @@ SUBSYSTEM_DEF(mobs)
 	var/alive_mobs = 0
 
 /datum/controller/subsystem/mobs/stat_entry()
-	var/active = LAZYLEN(GLOB.ai_controllers_by_status[AI_STATUS_ON]) + length(GLOB.planners_by_status[AI_STATUS_ON])
-	var/idle = LAZYLEN(GLOB.ai_controllers_by_status[AI_STATUS_IDLE]) + length(GLOB.planners_by_status[AI_STATUS_IDLE])
-	var/off = LAZYLEN(GLOB.ai_controllers_by_status[AI_STATUS_OFF]) + length(GLOB.planners_by_status[AI_STATUS_OFF])
+	var/active = LAZYLEN(GLOB.ai_controllers_by_status[AI_STATUS_ON])
+	var/idle = LAZYLEN(GLOB.ai_controllers_by_status[AI_STATUS_IDLE])
+	var/off = LAZYLEN(GLOB.ai_controllers_by_status[AI_STATUS_OFF])
 	var/players = GLOB.clients.len
 	var/npc_humans = GLOB.human_list.len - players
 	var/simple = GLOB.mob_living_list.len - GLOB.human_list.len

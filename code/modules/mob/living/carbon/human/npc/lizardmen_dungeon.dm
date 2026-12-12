@@ -4,7 +4,7 @@ GLOBAL_LIST_INIT(psyvault_aggro, world.file2list("strings/rt/psyvaultaggrolines.
 /mob/living/carbon/human/species/lizardfolk/psy_vault_guard
 	race = /datum/species/lizardfolk
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	faction = list(FACTION_PSY_VAULT_GUARD)
 	ambushable = FALSE
 	cmode = 1

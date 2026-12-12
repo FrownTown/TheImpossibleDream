@@ -1,7 +1,7 @@
 /mob/living/carbon/human/species/human/northern/bog_deserters
 	npc_archetype = /datum/npc_archetype/bog_deserter/mixed
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	faction = list(FACTION_BANDITS)
 	ambushable = FALSE
 	cmode = 1

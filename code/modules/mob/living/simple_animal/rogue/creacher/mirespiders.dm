@@ -54,7 +54,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/mirespider
+	bt_tree = /datum/behavior_tree/node/selector/mirespider_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_17
 
 /mob/living/simple_animal/hostile/retaliate/rogue/mirespider/Initialize(mapload)
@@ -157,7 +157,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/mirespider_lurker
+	bt_tree = /datum/behavior_tree/node/selector/mirespider_lurker_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_17
 	projectiletype = /obj/projectile/bullet/spider
 
@@ -284,7 +284,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/mirespider_paralytic
+	bt_tree = /datum/behavior_tree/node/selector/mirespider_paralytic_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_17
 
 /datum/intent/simple/bite/mirespider_paralytic

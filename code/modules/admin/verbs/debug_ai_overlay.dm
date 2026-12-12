@@ -34,14 +34,7 @@
 
 /client/proc/ai_debug_node_text(mob/living/M)
 	var/datum/behavior_tree/node/parallel/root/brain = M.ai_root
-	if(!brain.planner)
-		return brain.active_node_text || "Idle"
-	if(!LAZYLEN(brain.current_behaviors))
-		return bt_debug_status_text(brain.ai_status)
-	var/list/names = list()
-	for(var/bt_behavior/behavior as anything in brain.current_behaviors)
-		names += replacetext("[behavior.type]", "/bt_behavior/", "")
-	return jointext(names, ", ")
+	return brain.active_node_text || "Idle"
 
 /client/proc/ai_debug_mark(mob/living/M, list/current_mobs)
 	current_mobs[M] = TRUE
@@ -65,15 +58,8 @@
 	var/z_level = mob.z
 	var/list/current_mobs = list()
 
-	for(var/status in GLOB.planners_by_status)
-		for(var/datum/behavior_tree/node/parallel/root/brain as anything in GLOB.planners_by_status[status])
-			var/mob/living/pawn = brain.pawn
-			if(QDELETED(pawn) || pawn.z != z_level || pawn.ai_root != brain)
-				continue
-			ai_debug_mark(pawn, current_mobs)
-
 	for(var/mob/living/M as anything in GLOB.npc_list)
-		if(QDELETED(M) || M.z != z_level || !M.ai_root || M.ai_root.planner)
+		if(QDELETED(M) || M.z != z_level || !M.ai_root)
 			continue
 		ai_debug_mark(M, current_mobs)
 

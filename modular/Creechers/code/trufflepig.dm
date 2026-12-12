@@ -146,7 +146,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/generic
+	bt_tree = /datum/behavior_tree/node/selector/generic_tree
 
 /obj/effect/decal/remains/pig
 	name = "remains"

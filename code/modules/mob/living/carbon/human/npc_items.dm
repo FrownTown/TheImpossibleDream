@@ -1,4 +1,4 @@
-// Human NPC weapon and loot decisions shared by the human_npc controller, the planner tree and the native tree.
+// Human NPC weapon and loot decisions shared by the human_npc controller and the human tree.
 
 /// Whether the melee subtree stands aside for the weapon search after it: the NPC is unarmed and a weapon lies on the floor in view.
 /mob/living/carbon/human/proc/npc_melee_waits_for_weapon()

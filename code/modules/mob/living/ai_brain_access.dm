@@ -49,10 +49,8 @@
 /mob/proc/ai_cancel_actions()
 	if(ai_controller)
 		ai_controller.CancelActions()
-	else if(ai_root?.planner)
-		ai_root.CancelActions()
 	else if(ai_root)
-		ai_root.native_cancel_actions()
+		ai_root.cancel_actions()
 
 /mob/proc/ai_wake_for_combat()
 	if(ai_controller)
@@ -69,10 +67,8 @@
 /mob/proc/ai_advance_movement_cooldown()
 	if(ai_controller)
 		ai_controller.advance_movement_cooldown()
-	else if(ai_root?.planner)
-		ai_root.advance_movement_cooldown()
 	else if(ai_root)
-		ai_root.native_advance_movement_cooldown()
+		ai_root.advance_next_move_tick()
 
 /mob/proc/ai_remove_brain()
 	if(ai_controller)
@@ -100,30 +96,20 @@
 /mob/proc/ai_brain_is(controller_type)
 	if(ai_controller)
 		return istype(ai_controller, controller_type)
-	if(ai_root?.planner)
-		var/tree = ai_planner_for_controller(controller_type)
-		return tree && istype(ai_root.planner, tree)
 	if(ai_root?.converted_from)
 		return ispath(ai_root.converted_from, controller_type)
 	return FALSE
 
-/mob/living/proc/ai_upgrade_brain(controller_type)
-	var/tree = ai_planner_for_controller(controller_type)
-	if(ai_controller || !tree)
-		if(istype(ai_controller, controller_type))
-			return
-		if(ai_controller)
-			QDEL_NULL(ai_controller)
-		ai_controller = controller_type
-		InitializeAIController()
+/mob/living/carbon/human/proc/upgrade_ai_tree(tree_type)
+	if(HAS_TRAIT(src, TRAIT_AI_DISABLED))
 		return
-	if(istype(ai_root?.planner, tree))
+	if(istype(ai_root?.possessed_tree, tree_type))
 		return
-	bt_tree = tree
-	init_ai_root(tree)
+	bt_tree = tree_type
+	init_ai_root(tree_type)
 
 /mob/proc/ai_calm_down()
-	if(ai_root && !ai_root.planner && !ai_root.converted_from)
+	if(ai_root && !ai_root.converted_from)
 		ai_root.blackboard -= AIBLK_AGGRESSORS
 		var/mob/living/living_self = src
 		if(istype(living_self))
@@ -151,15 +137,22 @@
 	else if(ai_root?.ai_status)
 		ai_root.reset_ai_status()
 
-/proc/ai_planner_for_controller(controller_type)
-	return text2path(replacetext("[controller_type]", "/datum/ai_controller/", "/datum/behavior_tree/node/planner/"))
+/proc/ai_tree_for_controller(controller_type)
+	var/static/alist/trees_by_controller
+	if(!trees_by_controller)
+		trees_by_controller = alist()
+		for(var/datum/behavior_tree/node/tree_type as anything in subtypesof(/datum/behavior_tree/node))
+			var/controller = initial(tree_type.converted_from)
+			if(controller && !trees_by_controller[controller])
+				trees_by_controller[controller] = tree_type
+	return trees_by_controller[controller_type]
 
 /mob/proc/ai_give_brain(controller_type)
 	ai_controller = controller_type
 	InitializeAIController()
 
 /mob/living/ai_give_brain(controller_type)
-	var/tree = ai_planner_for_controller(controller_type)
+	var/tree = ai_tree_for_controller(controller_type)
 	if(!tree)
 		return ..()
 	bt_tree = tree
@@ -172,11 +165,5 @@
 			paths |= tree.type
 		paths |= subtree_type
 		ai_controller.replace_planning_subtrees(paths)
-	else if(ai_root?.planner)
-		var/list/paths = list()
-		for(var/datum/behavior_tree/node/subtree/tree as anything in ai_root.planner.my_nodes)
-			paths |= tree.type
-		paths |= text2path(replacetext("[subtree_type]", "/datum/ai_planning_subtree/", "/datum/behavior_tree/node/subtree/"))
-		ai_root.replace_planning_subtrees(paths)
 	else if(ai_root)
-		LAZYSET(ai_root.blackboard[BB_NATIVE_APPENDED], subtree_type, TRUE)
+		LAZYSET(ai_root.blackboard[AIBLK_APPENDED], subtree_type, TRUE)

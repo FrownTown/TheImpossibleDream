@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use super::grid::{Annotation, GridMirror};
@@ -6,6 +7,25 @@ use super::nav::{find_path_stopping, key, PathProfile, StopRule};
 use crate::byond::{self, Args, Value};
 
 static MIRROR: Mutex<Option<GridMirror>> = Mutex::new(None);
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn changed() {
+    GENERATION.fetch_add(1, Ordering::Release);
+}
+
+pub(super) fn snapshot(copy: &mut Option<GridMirror>, seen: &mut u64) {
+    let generation = GENERATION.load(Ordering::Acquire);
+    if copy.is_some() && generation == *seen {
+        return;
+    }
+    let guard = mirror();
+    *copy = guard.clone();
+    *seen = generation;
+}
+
+pub(super) fn claims_snapshot() -> HashMap<u32, u32> {
+    with_claims(|claims| claims.by_turf.clone())
+}
 
 /// The turf each AI mob has claimed as its path end, mirrored from SSai: turf key to claimer, and claimer to turf key.
 #[derive(Default)]
@@ -81,10 +101,12 @@ pub fn init(width: i32, height: i32, levels: i32, links: &[f32]) -> Result<(), S
         }
     }
     *mirror() = Some(grid);
+    changed();
     Ok(())
 }
 
 pub fn update_cells(flat: &[f32]) -> Result<usize, String> {
+    changed();
     with_mirror(|grid| {
         Ok(flat
             .as_chunks::<4>()
@@ -96,6 +118,7 @@ pub fn update_cells(flat: &[f32]) -> Result<usize, String> {
 }
 
 pub fn update_edges(flat: &[f32]) -> Result<usize, String> {
+    changed();
     with_mirror(|grid| {
         Ok(flat
             .as_chunks::<4>()
@@ -107,6 +130,7 @@ pub fn update_edges(flat: &[f32]) -> Result<usize, String> {
 }
 
 pub fn update_door_integrity(flat: &[f32]) -> Result<usize, String> {
+    changed();
     with_mirror(|grid| {
         Ok(flat
             .as_chunks::<4>()
@@ -177,6 +201,7 @@ export!(nav_load_rows, |args| {
     let y1 = args.num(2)? as i32;
     let cells = args.text(3)?;
     let edges = args.text(4)?;
+    changed();
     with_mirror(|grid| grid.load_rows(z, y0, y1, &cells, &edges).map_err(|e| format!("args:{e}")))?;
     ok()
 });

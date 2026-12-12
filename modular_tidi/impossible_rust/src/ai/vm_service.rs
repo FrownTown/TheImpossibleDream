@@ -68,16 +68,18 @@ pub fn begin(mob: u32, now: i32, sync: &[f32]) -> Result<Vec<f32>, String> {
     })
 }
 
-pub fn resume(mob: u32, now: i32, node: usize, result: i32) -> Result<Vec<f32>, String> {
+pub fn resume(mob: u32, now: i32, node: usize, result: i32, flags: i32) -> Result<Vec<f32>, String> {
     with_evaluator(|vm| {
         let mut out = Vec::with_capacity(12);
-        let resumed = with_mirror(|grid| Ok(vm.resume(mob, now, node, result, grid, &mut out)))?;
+        let resumed = with_mirror(|grid| Ok(vm.resume(mob, now, node, result, flags, grid, &mut out)))?;
         if !resumed {
             return Err(format!("args:mob {mob} is not waiting on node {node}"));
         }
         Ok(out)
     })
 }
+
+const RESUME_STRIDE: usize = 4;
 
 fn tag_intents(mob: u32, local: &[f32], out: &mut Vec<f32>) {
     for [node, kind, param] in local.as_chunks::<3>().0 {
@@ -110,17 +112,17 @@ pub fn begin_many(now: i32, flat: &[f32]) -> Result<Vec<f32>, String> {
 }
 
 pub fn resume_many(now: i32, flat: &[f32]) -> Result<Vec<f32>, String> {
-    if flat.len() % 3 != 0 {
-        return Err(format!("args:resume batch length {} is not a multiple of 3", flat.len()));
+    if flat.len() % RESUME_STRIDE != 0 {
+        return Err(format!("args:resume batch length {} is not a multiple of {RESUME_STRIDE}", flat.len()));
     }
     with_evaluator(|vm| {
-        let mut out = Vec::with_capacity(flat.len() / 3 * 8);
+        let mut out = Vec::with_capacity(flat.len() / RESUME_STRIDE * 8);
         let mut local = Vec::with_capacity(12);
         with_mirror(|grid| {
-            for [mob, node, result] in flat.as_chunks::<3>().0 {
+            for [mob, node, result, flags] in flat.as_chunks::<RESUME_STRIDE>().0 {
                 let mob = *mob as u32;
                 local.clear();
-                if vm.resume(mob, now, *node as usize, *result as i32, grid, &mut local) {
+                if vm.resume(mob, now, *node as usize, *result as i32, *flags as i32, grid, &mut local) {
                     tag_intents(mob, &local, &mut out);
                 } else {
                     out.extend_from_slice(&[mob as f32, 0.0, intent::ERROR as f32, 0.0]);
@@ -166,7 +168,7 @@ export!(bt_vm_begin, |args| {
 });
 
 export!(bt_vm_resume, |args| {
-    let out = resume(args.num(0)? as u32, args.num(1)? as i32, args.num(2)? as usize, args.num(3)? as i32)?;
+    let out = resume(args.num(0)? as u32, args.num(1)? as i32, args.num(2)? as usize, args.num(3)? as i32, args.num(4)? as i32)?;
     byond::list_of_nums(&out)
 });
 

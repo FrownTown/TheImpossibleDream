@@ -55,7 +55,7 @@
 		/obj/item/alch/viscera = 1
 	)
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/undead
+	bt_tree = /datum/behavior_tree/node/selector/undead_tree
 	move_base_delay = MOVEMENT_DELAY_LUMBERING
 	AIStatus = AI_OFF
 	can_have_ai = FALSE

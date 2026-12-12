@@ -30,19 +30,58 @@
 	var/budget = maxnodes || maxnodedepth
 	if(budget && start.Distance_cardinal_3d(goal, caller) > budget)
 		return list()
-	var/max_cost = 25 * ((budget || 60) + 1) + 100
-	var/list/avoid = list()
-	for(var/turf/blocked as anything in bt_path_blockers(caller, start, goal, budget))
-		avoid += list(blocked.x, blocked.y, blocked.z)
+	var/list/avoid = nav_native_avoid(caller, start, goal, budget)
 	var/stop_rule = claimant && mintargetdist
 	var/list/raw
 	if(stop_rule)
-		raw = call_ext(IMPOSSIBLE_RUST, "byond:nav_find_path")(start.x, start.y, start.z, goal.x, goal.y, goal.z, max_cost, caller.nav_path_profile(), avoid, mintargetdist, claimant.ai_claim_number())
+		raw = call_ext(IMPOSSIBLE_RUST, "byond:nav_find_path")(start.x, start.y, start.z, goal.x, goal.y, goal.z, nav_native_max_cost(budget), caller.nav_path_profile(), avoid, mintargetdist, claimant.ai_claim_number())
 	else
-		raw = call_ext(IMPOSSIBLE_RUST, "byond:nav_find_path")(start.x, start.y, start.z, goal.x, goal.y, goal.z, max_cost, caller.nav_path_profile(), avoid)
+		raw = call_ext(IMPOSSIBLE_RUST, "byond:nav_find_path")(start.x, start.y, start.z, goal.x, goal.y, goal.z, nav_native_max_cost(budget), caller.nav_path_profile(), avoid)
 	if(!islist(raw))
 		impossible_ai_check(raw, "nav_find_path")
 		return null
+	return nav_native_steps(raw, caller, goal, mintargetdist, stop_rule, budget, id)
+
+/proc/nav_native_submit(mob/living/caller, end, budget, mintargetdist, mob/living/claimant)
+	if(!SSnav?.native_paths || !SSnav.mirror_loaded || !isliving(caller))
+		return 0
+	var/turf/start = get_turf(caller)
+	var/turf/goal = get_turf(end)
+	if(!start || !goal || start == goal || start.z != goal.z)
+		return 0
+	if(budget && start.Distance_cardinal_3d(goal, caller) > budget)
+		return 0
+	var/list/avoid = nav_native_avoid(caller, start, goal, budget)
+	var/max_cost = budget ? nav_native_max_cost(budget) : 0
+	var/request
+	if(claimant && mintargetdist)
+		request = call_ext(IMPOSSIBLE_RUST, "byond:nav_path_submit")(start.x, start.y, start.z, goal.x, goal.y, goal.z, max_cost, caller.nav_path_profile(), avoid, mintargetdist, claimant.ai_claim_number())
+	else
+		request = call_ext(IMPOSSIBLE_RUST, "byond:nav_path_submit")(start.x, start.y, start.z, goal.x, goal.y, goal.z, max_cost, caller.nav_path_profile(), avoid)
+	if(!isnum(request) || request <= 0)
+		impossible_ai_check(request, "nav_path_submit")
+		return 0
+	return request
+
+/proc/nav_native_poll(request)
+	var/raw = call_ext(IMPOSSIBLE_RUST, "byond:nav_path_poll")(request)
+	if(isnum(raw) || islist(raw))
+		return raw
+	impossible_ai_check(raw, "nav_path_poll")
+	return null
+
+/proc/nav_native_cancel(request)
+	call_ext(IMPOSSIBLE_RUST, "byond:nav_path_cancel")(request)
+
+/proc/nav_native_max_cost(budget)
+	return 25 * ((budget || 60) + 1) + 100
+
+/proc/nav_native_avoid(mob/living/caller, turf/start, turf/goal, budget)
+	. = list()
+	for(var/turf/blocked as anything in bt_path_blockers(caller, start, goal, budget))
+		. += list(blocked.x, blocked.y, blocked.z)
+
+/proc/nav_native_steps(list/raw, mob/living/caller, turf/goal, mintargetdist, stop_rule, budget, id)
 	if(!length(raw))
 		return null
 	var/list/path = list()

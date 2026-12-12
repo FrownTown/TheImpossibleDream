@@ -440,7 +440,7 @@
 	approaching_target = FALSE
 	in_melee = FALSE
 	walk(src, 0)
-	if(ai_root && !ai_root.planner)
+	if(ai_root)
 		ai_root.obj_target = null
 		clear_ai_path()
 	LoseAggro()

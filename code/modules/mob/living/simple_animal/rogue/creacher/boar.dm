@@ -77,7 +77,7 @@
 	AIStatus = AI_OFF
 	can_have_ai = FALSE
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/boar
+	bt_tree = /datum/behavior_tree/node/selector/boar_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_17
 	var/charge_type = /datum/action/cooldown/spell/telegraphed_strike/mob_ability/boar_charge
 

@@ -52,7 +52,7 @@
 	aggressive = 1
 
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/infernal
+	bt_tree = /datum/behavior_tree/node/selector/infernal_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_17
 
 	var/scorch_cooldown = 10 SECONDS

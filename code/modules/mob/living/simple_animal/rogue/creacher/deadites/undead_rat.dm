@@ -29,7 +29,7 @@
 	health = RAT_HEALTH_UNDEAD
 	maxHealth = RAT_HEALTH_UNDEAD
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/rat/undead
+	bt_tree = /datum/behavior_tree/node/selector/rat_undead_tree
 	move_base_delay = MOVEMENT_DELAY_SLOW
 	undead_rat = TRUE
 
@@ -39,5 +39,5 @@
 
 /mob/living/simple_animal/hostile/retaliate/rogue/bigrat/undead/summoned
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/rat/undead/summoned
+	bt_tree = /datum/behavior_tree/node/selector/rat_undead_summoned_tree
 	move_base_delay = MOVEMENT_DELAY_SLOW

@@ -50,7 +50,7 @@
 	aggressive = 1
 
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/fae/skirmisher
+	bt_tree = /datum/behavior_tree/node/selector/fae_skirmisher_tree
 	move_base_delay = MOVEMENT_DELAY_SPD_23
 
 	var/frost_cooldown = 3 SECONDS

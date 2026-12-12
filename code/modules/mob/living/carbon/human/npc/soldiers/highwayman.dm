@@ -1,7 +1,7 @@
 /mob/living/carbon/human/species/human/northern/highwayman
 	npc_archetype = /datum/npc_archetype/highwayman
 	ai_controller = null
-	bt_tree = /datum/behavior_tree/node/planner/human_npc
+	bt_tree = /datum/behavior_tree/node/selector/human_npc_tree
 	faction = list(FACTION_BANDITS, FACTION_STATION)
 	ambushable = FALSE
 	dodgetime = 30

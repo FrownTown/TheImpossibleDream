@@ -69,12 +69,7 @@ GLOBAL_LIST_INIT(deadite_animal_migration_points, list())
 			var/list/migration_path = list()
 			for(var/turf/T in migration_turfs)
 				migration_path += WEAKREF(T)
-			created.ai_append_subtree(/datum/ai_planning_subtree/deadite_migration)
-
-			// Set migration data
-			created.ai_bb_set(BB_DEADITE_MIGRATION_PATH, migration_path)
-			created.ai_bb_set(BB_DEADITE_MIGRATION_TARGET, start_turf)
-			created.ai_bb_set(BB_DEADITE_TRAVEL_TARGET, start_turf)
+			created.ai_start_deadite_migration(migration_path, start_turf)
 		else
 			//Fallback in cast a mob doesn't have an AI controller. This is bad, they should always have one if used here.
 			created.GiveTarget(end_turf)
@@ -166,7 +161,11 @@ GLOBAL_LIST_INIT(deadite_animal_migration_points, list())
 		if(current_index == LAZYLEN(migration_path) && LAZYLEN(migration_path) > 0)
 			controller.clear_blackboard_key(BB_DEADITE_MIGRATION_PATH)
 			controller.clear_blackboard_key(BB_DEADITE_MIGRATION_TARGET)
-			controller.replace_planning_subtrees(initial(controller.planning_subtrees))
+			var/list/remaining_subtrees = list()
+			for(var/datum/subtree as anything in controller.planning_subtrees)
+				if(!istype(subtree, /datum/ai_planning_subtree/deadite_migration))
+					remaining_subtrees += subtree.type
+			controller.replace_planning_subtrees(remaining_subtrees)
 			return SUBTREE_RETURN_FINISH_PLANNING
 
 		else if(LAZYLEN(migration_path))
@@ -176,6 +175,17 @@ GLOBAL_LIST_INIT(deadite_animal_migration_points, list())
 			return SUBTREE_RETURN_FINISH_PLANNING
 
 		return SUBTREE_RETURN_FINISH_PLANNING
+
+/mob/living/proc/ai_start_deadite_migration(list/migration_path, turf/start_turf)
+	ai_append_subtree(/datum/ai_planning_subtree/deadite_migration)
+	if(ai_root)
+		ai_root.set_blackboard_key(AIBLK_DEADITE_MIGRATION_PATH, migration_path)
+		ai_root.set_blackboard_key(AIBLK_DEADITE_MIGRATION_TARGET, start_turf)
+		ai_root.set_blackboard_key(AIBLK_DEADITE_TRAVEL_TARGET, start_turf)
+		return
+	ai_bb_set(BB_DEADITE_MIGRATION_PATH, migration_path)
+	ai_bb_set(BB_DEADITE_MIGRATION_TARGET, start_turf)
+	ai_bb_set(BB_DEADITE_TRAVEL_TARGET, start_turf)
 
 #undef BB_DEADITE_MIGRATION_PATH
 #undef BB_DEADITE_MIGRATION_TARGET
