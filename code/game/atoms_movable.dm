@@ -397,7 +397,11 @@
 						. = step(src, direction_to_move)
 */
 			if(allow_diagonal_movement)
-				. = ..() //right here
+				var/atom/corner_blocker = get_corner_blocker(newloc, direct)
+				if(corner_blocker)
+					Bump(corner_blocker)
+				else
+					. = ..() //right here
 			else if(lastcardinal & direct)
 				direction_to_move = direct ^ lastcardinal
 				. = step(src, direction_to_move)
@@ -461,6 +465,30 @@
 		setDir(direction_to_move)
 	if(. && has_buckled_mobs() && !handle_buckled_mob_movement(loc,direct, glide_size_override)) //movement failed due to buckled mob(s)
 		return FALSE
+
+/atom/movable/proc/get_corner_blocker(turf/destination, direct)
+	if(!isturf(loc) || !isturf(destination))
+		return null
+	var/atom/vertical_blocker = get_corner_side_blocker(destination, direct & (NORTH|SOUTH))
+	if(!vertical_blocker)
+		return null
+	if(!get_corner_side_blocker(destination, direct & (EAST|WEST)))
+		return null
+	return vertical_blocker
+
+/atom/movable/proc/get_corner_side_blocker(turf/destination, side)
+	var/turf/corner = get_step(src, side)
+	if(!corner)
+		return destination
+	if(corner.density && !corner.CanPass(src, corner))
+		return corner
+	for(var/obj/obstacle in corner)
+		if(obstacle != src && obstacle.density && !obstacle.CanPass(src, loc))
+			return obstacle
+	for(var/obj/obstacle in destination)
+		if(obstacle != src && obstacle.density && obstacle.CanPass(src, loc) && !obstacle.CanPass(src, corner))
+			return obstacle
+	return null
 
 //Called after a successful Move(). By this point, we've already moved
 /atom/movable/proc/Moved(atom/OldLoc, Dir, Forced = FALSE)

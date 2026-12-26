@@ -186,6 +186,206 @@
 /obj/item/reagent_containers/food/snacks/tallow
 	fuel_greasy = 8
 
+/obj/structure/fermentation_keg/distiller
+	fuel_dense = 0
+
+/obj/structure/flora/hotspring_rocks
+	fuel_left = 0
+
+/obj/structure/flora/rogueshroom/happy/metal
+	fuel_left = 0
+
+/obj/structure/flora/tree
+	fuel_dense = 60
+	fuel_light = 0
+
+/obj/structure/flora/sakura
+	fuel_dense = 60
+	fuel_light = 0
+
+/obj/structure/flora/stump
+	fuel_dense = 25
+	fuel_light = 0
+
+/obj/structure/bed/rogue/shit
+	fuel_dense = 0
+	fuel_light = 15
+
+/obj/structure/apiary
+	fuel_dense = 20
+
+/obj/structure/artificer_table
+	fuel_dense = 30
+
+/obj/structure/table/vtable
+	fuel_dense = 30
+
+/obj/structure/composter
+	fuel_dense = 15
+
+/obj/structure/chessboard
+	fuel_dense = 5
+
+/obj/structure/globe
+	fuel_dense = 8
+
+/obj/structure/mannequin
+	fuel_dense = 10
+
+/obj/structure/pillory
+	fuel_dense = 20
+
+/obj/structure/guillotine
+	fuel_dense = 25
+
+/obj/structure/bondage/gloryhole
+	fuel_dense = 20
+
+/obj/structure/bondage/torture_table
+	fuel_dense = 25
+
+/obj/structure/bondage/x_pillory
+	fuel_dense = 20
+
+/obj/structure/plough
+	fuel_dense = 20
+
+/obj/structure/target_stake
+	fuel_dense = 12
+
+/obj/structure/windmill
+	fuel_dense = 60
+
+/obj/structure/tent_wall
+	fuel_light = 15
+
+/obj/structure/closet/burial_shroud
+	fuel_light = 3
+
+/obj/structure/bearpelt
+	fuel_light = 6
+
+/obj/structure/bobcatpelt
+	fuel_light = 4
+
+/obj/structure/foxpelt
+	fuel_light = 4
+
+/obj/structure/giantfur
+	fuel_light = 6
+
+/obj/structure/rogue/trophy/deer
+	fuel_dense = 5
+	fuel_light = 3
+
+/obj/structure/noose
+	fuel_light = 1
+
+/obj/structure/spider/cocoon
+	fuel_light = 4
+
+/obj/structure/wild_plant
+	fuel_light = 2
+
+/obj/structure/fluff/railing/corner
+	fuel_dense = 8
+
+/obj/structure/fluff/clock
+	fuel_dense = 15
+
+/obj/structure/fluff/customsign
+	fuel_dense = 8
+
+/obj/structure/fluff/sign
+	fuel_dense = 8
+
+/obj/structure/fluff/signage
+	fuel_dense = 8
+
+/obj/structure/fluff/headstake
+	fuel_dense = 4
+
+/obj/structure/fluff/nest
+	fuel_light = 5
+
+/obj/structure/fluff/paper
+	fuel_light = 4
+
+/obj/structure/fluff/pillow
+	fuel_light = 5
+
+/obj/structure/fluff/statue/scare
+	fuel_dense = 4
+	fuel_light = 8
+
+/obj/structure/fluff/statue/tdummy
+	fuel_dense = 4
+	fuel_light = 10
+
+/obj/structure/fluff/psycross/crafted
+	fuel_dense = 15
+
+/obj/structure/fluff/psycross/astrata
+	fuel_dense = 15
+
+/obj/structure/fluff/psycross/astrata/golden
+	fuel_left = 0
+
+/obj/structure/fluff/psycross/astrata/stone
+	fuel_left = 0
+
+/obj/structure/fluff/psycross/psycrucifix
+	fuel_dense = 15
+
+/obj/structure/fluff/psycross/psycrucifix/silver
+	fuel_left = 0
+
+/obj/structure/fluff/psycross/psycrucifix/stone
+	fuel_left = 0
+
+/obj/machinery/loom
+	fuel_dense = 15
+
+/obj/machinery/tanningrack
+	fuel_dense = 10
+
+/obj/item/chair/rogue
+	fuel_dense = 12
+
+/obj/item/chair/stool/bar/rogue
+	fuel_dense = 8
+
+/obj/item/chair/stool/bar/rogue/stone
+	fuel_left = 0
+
+/obj/item/carvedwood
+	fuel_dense = 2
+
+/obj/item/gun/ballistic/revolver/grenadelauncher/bow
+	fuel_dense = 3
+
+/obj/item/rogue/instrument
+	fuel_dense = 4
+
+/obj/item/rogue/instrument/guitar/jade_guitar
+	fuel_left = 0
+
+/obj/item/rogue/instrument/vocals
+	fuel_left = 0
+
+/obj/item/rogue/painting
+	fuel_dense = 1
+	fuel_light = 2
+
+/obj/item/candle
+	fuel_greasy = 2
+
+/obj/item/candle/candlestick
+	fuel_left = 0
+
+/obj/item/candle/infinite
+	fuel_left = 0
+
 /obj/proc/solid_fuel()
 	. = fuel_dense + fuel_light + fuel_greasy
 	if(. || !(resistance_flags & FLAMMABLE))

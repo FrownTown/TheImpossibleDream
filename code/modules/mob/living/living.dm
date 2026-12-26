@@ -120,6 +120,14 @@
 	last_bumped = world.time
 
 //Called when we bump onto a mob
+/mob/living/proc/walks_ahead_of(mob/living/follower)
+	if(!follower.has_ai_brain() || follower.client || !length(ai_root?.path))
+		return FALSE
+	var/turf/next = ai_root.path[1]
+	if(next == loc)
+		next = length(ai_root.path) > 1 ? ai_root.path[2] : null
+	return next && next != follower.loc
+
 /mob/living/proc/MobBump(mob/M)
 	//Even if we don't push/swap places, we "touched" them, so spread fire
 	spreadFire(M)
@@ -155,7 +163,8 @@
 		var/mob_swap = FALSE
 		var/too_strong = (M.move_resist > move_force) //can't swap with immovable objects unless they help us
 		if(istype(M,/mob/living/simple_animal/hostile/retaliate))
-			if(!M:aggressive && !M.client)
+			var/mob/living/animal = M
+			if(!M:aggressive && !M.client && !animal.walks_ahead_of(src))
 				mob_swap = TRUE
 		if(!they_can_move) //we have to physically move them
 			if(!too_strong)

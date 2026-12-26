@@ -3,24 +3,40 @@
 	spread_chance = 0
 
 /turf/open/floor/rogue/wood
-	burn_power = 15
+	burn_power = 60
 	spread_chance = 3
 
 /turf/open/floor/rogue/twig
-	burn_power = 15
-	spread_chance = 3
+	burn_power = 25
+	spread_chance = 9
 
 /turf/open/floor/rogue/carpet
 	burn_power = 15
 	spread_chance = 15
 
 /turf/open/floor/rogue/hay
-	burn_power = 6
+	burn_power = 20
 	spread_chance = 15
 
 /turf/open/floor/rogue/grass
 	burn_power = 6
 	spread_chance = 15
+
+/turf/open/floor/rogue/rooftop
+	burn_power = 40
+	spread_chance = 4
+
+/turf/open/floor/rogue/grass/cold/winter
+	burn_power = 0
+	spread_chance = 0
+
+/turf/open/floor/rogue/grass/red/winter
+	burn_power = 0
+	spread_chance = 0
+
+/turf/open/floor/rogue/grass/yel/winter
+	burn_power = 0
+	spread_chance = 0
 
 /turf/closed/wall/mineral/rogue/wood
 	burn_power = 90

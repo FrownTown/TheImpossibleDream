@@ -8,7 +8,6 @@
 	var/patch_type
 	var/soil_type = /turf/open/floor/rogue/dirt
 	var/bank_type
-	var/datum/rock_look/rock_look
 	var/patch_cover = 50
 	var/pool = "."
 	var/pool_cover = 0
@@ -26,6 +25,7 @@
 		/obj/structure/flora/tinymushrooms = 9,
 		/obj/structure/flora/roguegrass = 6,
 		/obj/structure/spider/stickyweb/solo = 6,
+		/mob/living/simple_animal/hostile/retaliate/rogue/mirespider = 6,
 		/obj/structure/flora/rogueshroom = 5,
 		/obj/structure/glowshroom = 5,
 		/obj/structure/flora/mushroomcluster = 4,
@@ -244,38 +244,8 @@
 			continue
 		var/datum/cave_biome/biome = biomes[kind]
 		var/area/cave = new biome.area_type
-		cave.rock_look = biome.rock_look
 		cave.contents += regions[kind]
 		areas[kind] = cave
-	wear_cave_rock(kinds, lenders, width, z, biomes)
-
-/area/rogue/under/strata/proc/wear_cave_rock(list/kinds, list/lenders, width, z, list/datum/cave_biome/biomes)
-	var/cells = length(kinds)
-	var/list/owners = new /list(cells)
-	var/list/frontier = list()
-	for(var/index in 1 to cells)
-		if(kinds[index])
-			owners[index] = lenders[index] || kinds[index]
-			frontier += index
-	var/list/offsets = list(1, -1, width, -width)
-	var/cursor = 1
-	while(cursor <= length(frontier))
-		var/index = frontier[cursor++]
-		for(var/offset in offsets)
-			var/next = index + offset
-			if(next < 1 || next > cells || owners[next] || (offset == 1 && !(index % width)) || (offset == -1 && index % width == 1))
-				continue
-			owners[next] = owners[index]
-			frontier += next
-	for(var/index in frontier)
-		if(kinds[index])
-			continue
-		var/datum/cave_biome/biome = biomes[owners[index]]
-		if(!biome.rock_look)
-			continue
-		var/turf/closed/mineral/rogue/rock = locate((index - 1) % width + 1, round((index - 1) / width) + 1, z)
-		if(istype(rock) && rock.loc == src)
-			rock.wear_rock(biome.rock_look)
 
 /area/rogue/under/strata/proc/blend_biomes(list/kinds, width)
 	var/list/lenders = new /list(length(kinds))

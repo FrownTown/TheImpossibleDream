@@ -24,6 +24,7 @@ SUBSYSTEM_DEF(horde)
 	var/spawn_distance = 10
 	var/spawn_reach = 50
 	var/ambush_reach = 18
+	var/fallen_reach = 4
 	var/sight_reach = 18
 	var/alert_range = 10
 	var/alert_quiet = 5 MINUTES
@@ -505,6 +506,8 @@ SUBSYSTEM_DEF(horde)
 		feed_night()
 		feed_ambushes()
 	direct_marches()
+	direct_herds()
+	rouse_fallen()
 
 /datum/controller/subsystem/horde/proc/check_tod()
 	var/tod = GLOB.tod
@@ -512,6 +515,10 @@ SUBSYSTEM_DEF(horde)
 		return
 	var/previous = last_tod
 	last_tod = tod
+	if(tod == "dawn")
+		roll_herds()
+	else if(tod != "day")
+		dismiss_herds()
 	if(tod == "night")
 		if(quiet_nights > 0)
 			quiet_nights--

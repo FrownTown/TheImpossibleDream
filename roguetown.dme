@@ -2134,6 +2134,7 @@
 #include "code\modules\hordemode\horde_command.dm"
 #include "code\modules\hordemode\horde_director.dm"
 #include "code\modules\hordemode\horde_growth.dm"
+#include "code\modules\hordemode\horde_herds.dm"
 #include "code\modules\hordemode\horde_lobby.dm"
 #include "code\modules\hordemode\horde_menu.dm"
 #include "code\modules\hordemode\horde_menu_acts.dm"

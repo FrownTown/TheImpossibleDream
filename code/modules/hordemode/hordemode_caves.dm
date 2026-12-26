@@ -1,7 +1,9 @@
 /area/rogue/under/strata/horde
+	rock_look = /datum/rock_look/earth
 	cave_mouths = 5
 	cave_apart = list(
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 10,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 10,
+		/obj/random/spider/strong = 40,
 	)
 	cave_bedrock = 1
 	cave_biomes = list(
@@ -54,12 +56,21 @@
 				sleeper.rise_again(user)
 	return ..()
 
+/datum/controller/subsystem/horde/proc/rouse_fallen()
+	for(var/mob/living/intruder in GLOB.player_list)
+		var/area/here = get_area(intruder)
+		if(intruder.stat == DEAD || !here?.ambush_in_dark)
+			continue
+		for(var/mob/living/carbon/human/species/skeleton/npc/fallen/sleeper in range(fallen_reach, get_turf(intruder)))
+			if(can_see(sleeper, intruder, fallen_reach))
+				sleeper.disturb(intruder)
+
 /datum/cave_scene/ossuary
 	heart = list(
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 5,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 5,
 	)
 	fill = list(
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 10,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 10,
 		/obj/item/natural/stone = 12,
 	)
 
@@ -117,20 +128,22 @@
 	reach = 6
 	heart = list(
 		/obj/structure/spider/cocoon = 3,
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 2,
+		/mob/living/simple_animal/hostile/retaliate/rogue/mirespider = 4,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 2,
 	)
 	fill = list(
 		/obj/structure/spider/stickyweb = 40,
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 4,
+		/mob/living/simple_animal/hostile/retaliate/rogue/mirespider = 6,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 4,
 	)
 
 /datum/cave_scene/corpse_garden
 	heart = list(
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 3,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 3,
 		/obj/structure/flora/rogueshroom/happy = 3,
 	)
 	fill = list(
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 6,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 6,
 		/obj/structure/flora/tinymushrooms = 20,
 	)
 
@@ -142,7 +155,7 @@
 		/obj/item/natural/stone = 30,
 		/obj/structure/flora/roguegrass = 30,
 		/obj/structure/flora/tinymushrooms = 10,
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 4,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 4,
 		/obj/structure/flora/roguegrass/herb/random = 4,
 	)
 	bulk = list(
@@ -201,7 +214,6 @@
 	floor_type = /turf/open/floor/rogue/dirt/earth
 	soil_type = /turf/open/floor/rogue/dirt/earth
 	bank_type = /turf/open/floor/rogue/dirt/earth/bank
-	rock_look = /datum/rock_look/earth
 	patch_type = /turf/open/floor/rogue/stone/naturalstone
 	patch_cover = 30
 	pool = "a"
@@ -237,8 +249,10 @@
 	scatter_chance = 22
 	scatter = list(
 		/obj/structure/spider/stickyweb/solo = 60,
+		/mob/living/simple_animal/hostile/retaliate/rogue/mirespider = 5,
+		/obj/random/spider/strong = 1,
 		/obj/structure/flora/roguegrass = 16,
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 10,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 10,
 		/obj/item/natural/stone = 10,
 	)
 	bulk = list(
@@ -260,7 +274,6 @@
 	floor_type = /turf/open/floor/rogue/volcanic
 	soil_type = /turf/open/floor/rogue/dirt/earth
 	bank_type = /turf/open/floor/rogue/dirt/earth/bank
-	rock_look = /datum/rock_look/earth
 	patch_type = /turf/open/floor/rogue/stone/naturalstone
 	patch_cover = 35
 	pool = "l"
@@ -268,7 +281,7 @@
 	scatter = list(
 		/obj/item/natural/stone = 40,
 		/obj/structure/flora/roguegrass/thorn_bush = 20,
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 10,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 10,
 	)
 	bulk = list(
 		/obj/structure/roguerock = 30,
@@ -294,7 +307,6 @@
 	patch_type = /turf/open/floor/rogue/dirt/earth
 	soil_type = /turf/open/floor/rogue/dirt/earth
 	bank_type = /turf/open/floor/rogue/dirt/earth/bank
-	rock_look = /datum/rock_look/earth
 	patch_cover = 50
 	pool = "a"
 	pool_cover = 4
@@ -323,7 +335,7 @@
 	shore_chance = 10
 	shore = list(
 		/obj/item/natural/stone = 3,
-		/mob/living/carbon/human/species/skeleton/npc/no_equipment/fallen = 2,
+		/mob/living/carbon/human/species/skeleton/npc/fallen = 2,
 	)
 	scene_chance = 25
 	scenes = list(
@@ -333,6 +345,7 @@
 
 /area/rogue/under/cave/horde
 	name = "The Hollows"
+	rock_look = /datum/rock_look/earth
 	first_time_text = "THE HOLLOWS"
 	warden_area = FALSE
 	loot_budget = 0
@@ -361,6 +374,7 @@
 
 /area/rogue/under/cavewet/horde
 	name = "The Weeping Caves"
+	rock_look = /datum/rock_look/earth
 	first_time_text = "THE WEEPING CAVES"
 	warden_area = FALSE
 	loot_budget = 0
@@ -380,6 +394,7 @@
 
 /area/rogue/under/cave/spider/horde
 	name = "The Silken Dark"
+	rock_look = /datum/rock_look/earth
 	first_time_text = "THE SILKEN DARK"
 	warden_area = FALSE
 	loot_budget = 0
@@ -393,6 +408,7 @@
 
 /area/rogue/under/cavelava/horde
 	name = "The Ember Veins"
+	rock_look = /datum/rock_look/earth
 	first_time_text = "THE EMBER VEINS"
 	warden_area = FALSE
 	loot_budget = 0
@@ -406,6 +422,7 @@
 
 /area/rogue/under/underdark/horde
 	name = "The Underdark"
+	rock_look = /datum/rock_look/earth
 	loot_budget = 0
 	detail_text = null
 	threat_region = ""

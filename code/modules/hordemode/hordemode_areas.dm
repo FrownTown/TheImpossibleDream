@@ -24,6 +24,7 @@
 	rivers_max = 2
 	lakes_min = 4
 	lakes_max = 7
+	rock_look = /datum/rock_look/earth
 	converted_type = /area/rogue/indoors/shelter/woods/horde
 	ambush_factions = null
 	ambush_mobs = null

@@ -83,9 +83,13 @@ SUBSYSTEM_DEF(throwing)
 	src.extra = extra
 
 /datum/thrownthing/Destroy()
-	SSthrowing.processing -= thrownthing
-	thrownthing.throwing = null
-	thrownthing = null
+	if(thrownthing)
+		if(SSthrowing.processing[thrownthing] == src)
+			SSthrowing.processing -= thrownthing
+		if(thrownthing.throwing == src)
+			thrownthing.throwing = null
+			thrownthing.allow_diagonal_movement = FALSE
+		thrownthing = null
 	target = null
 	thrower = null
 	if(callback)
@@ -164,7 +168,7 @@ SUBSYSTEM_DEF(throwing)
 //		AM.Move(step, get_dir(AM, step), DELAY_TO_GLIDE_SIZE(1 / speed))
 		AM.Move(step, get_dir(AM, step), MOVEMENT_ADJUSTED_GLIDE_SIZE(1 / speed,  MC_AVERAGE_FAST(1, max((world.time-SSthrowing.last_fire) / SSthrowing.wait, 1))))
 // [/SURREALIS-EDIT]
-		if (!AM.throwing) // we hit something during our move
+		if (!AM.throwing || QDELETED(src)) // we hit something during our move
 			finalize(hit = TRUE)
 			return
 

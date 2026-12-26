@@ -285,9 +285,9 @@ GLOBAL_LIST_INIT(find_and_set_interested_atoms, typecacheof(list(/obj/item, /mob
 	if(pawn.doing)
 		return
 	if(prob(idle_walk_chance) && (pawn.mobility_flags & MOBILITY_MOVE) && isturf(pawn.loc) && !pawn.pulledby)
-		var/turf/target_turf = get_step(pawn, pick(GLOB.alldirs))
-		if(target_turf?.can_traverse_safely(pawn))
-			step_towards(pawn, target_turf)
+		var/direction = pick(GLOB.cardinals)
+		if(get_step(pawn, direction)?.can_traverse_safely(pawn))
+			step(pawn, direction)
 
 /datum/behavior_tree/node/action/self_recovery
 	my_action = /bt_action/self_recovery
@@ -337,10 +337,10 @@ GLOBAL_LIST_INIT(find_and_set_interested_atoms, typecacheof(list(/obj/item, /mob
 		return begin_swing(user, root, current_target, blackboard)
 	if(root.move_destination != current_target || !length(root.path))
 		if(!user.set_ai_path_to(current_target))
-			step_toward(user, root, current_target)
+			path_one_tile(user, root, current_target)
 	return NODE_RUNNING
 
-/bt_action/melee/proc/step_toward(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target)
+/bt_action/melee/proc/path_one_tile(mob/living/user, datum/behavior_tree/node/parallel/root/root, atom/current_target)
 	var/turf/next_step = get_step_towards(user, current_target)
 	if(!next_step || next_step.is_blocked_turf(exclude_mobs = TRUE, source_atom = user) || !next_step.can_traverse_safely(user))
 		return
